@@ -1,6 +1,6 @@
-package janki.api;
+package de.janki.api;
 
-import janki.internal.BincScanFfm;
+import de.janki.internal.BincScanFfm;
 
 import java.util.HashSet;
 import java.util.Objects;

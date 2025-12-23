@@ -1,4 +1,4 @@
-package janki.internal;
+package de.janki.internal;
 
 import java.util.Arrays;
 import java.util.function.Consumer;

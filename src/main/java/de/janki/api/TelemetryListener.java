@@ -1,4 +1,4 @@
-package janki.api;
+package de.janki.api;
 
 //Listener interface for receiving asynchronous telemetry data from Auto
 

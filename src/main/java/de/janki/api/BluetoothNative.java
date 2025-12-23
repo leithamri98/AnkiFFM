@@ -1,6 +1,6 @@
-package janki.api;
+package de.janki.api;
 
-import janki.internal.NativeLibraries;
+import de.janki.internal.NativeLibraries;
 
 public final class BluetoothNative {
   private BluetoothNative() {}

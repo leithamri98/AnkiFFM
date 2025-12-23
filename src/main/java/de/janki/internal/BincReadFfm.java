@@ -1,4 +1,4 @@
-package janki.internal;
+package de.janki.internal;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;

@@ -1,8 +1,8 @@
-package janki.test;
+package de.janki.demo;
 
-import janki.api.Adapter;
-import janki.api.Device;
-import janki.api.BluetoothNative;
+import de.janki.api.Adapter;
+import de.janki.api.Device;
+import de.janki.api.BluetoothNative;
 
 /**
  * Simple test program used to evaluate Bluetooth device discovery

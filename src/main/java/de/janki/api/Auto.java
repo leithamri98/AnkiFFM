@@ -1,7 +1,7 @@
-package janki.api;
+package de.janki.api;
 
-import janki.internal.BincOverdriveFfm;
-import janki.internal.OverdriveCommands;
+import de.janki.internal.BincOverdriveFfm;
+import de.janki.internal.OverdriveCommands;
 
 /**
  * API for controlling an Anki Overdrive car.

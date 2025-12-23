@@ -1,4 +1,4 @@
-package janki.internal;
+package de.janki.internal;
 
 //Loads the native libraries required for Bluetooth communication 
 

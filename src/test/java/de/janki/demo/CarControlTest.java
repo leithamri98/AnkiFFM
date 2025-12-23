@@ -1,8 +1,8 @@
-package janki.test;
+package de.janki.demo;
 
-import janki.api.Auto;
-import janki.api.BluetoothNative;
-import janki.api.TelemetryListener;
+import de.janki.api.Auto;
+import de.janki.api.BluetoothNative;
+import de.janki.api.TelemetryListener;
 
 /**
  * test program used to evaluate the API.

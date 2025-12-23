@@ -1,6 +1,6 @@
-package janki.api;
+package de.janki.api;
 
-import janki.internal.BincOverdriveFfm;
+import de.janki.internal.BincOverdriveFfm;
 
 /**
  * Represents a Bluetooth device (identified by its MAC address).
