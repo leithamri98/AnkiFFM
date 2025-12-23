@@ -9,24 +9,28 @@ import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Scannen nach Bluetooth-Geräten über BluezInC.
+ *  Bluetooth Low Energy device discovery using BluezInC + Java FFM.
  *
- * Ziel dieses Schritts:
- * - Upcall (Callback) mit Java FFM demonstrieren
- * - BluezInC ruft unseren Java-Callback auf, sobald ein Gerät gefunden wird
+ * This class belongs to the internal/native layer and demonstrates the
+ * use of FFM upcalls: BluezInC calls back into Java whenever a device
+ * is discovered during scanning.
  *
- * Wichtig:
- * - kein GUI
- * - CLI reicht als Nachweis
- * - sauberer Ablauf: callback setzen -> start discovery -> warten -> stop discovery
+ * High-level flow:
+ * 1) Create GLib main loop
+ * 2) Connect to system D-Bus (BlueZ)
+ * 3) Get default adapter
+ * 4) Register discovery callback (upcall stub)
+ * 5) Start discovery
+ * 6) Run GLib main loop until timeout, then stop discovery
  */
 public final class BincScanFfm {
 
-private static final java.lang.foreign.Linker LINKER = BluezInCNative.LINKER;
+  private static final java.lang.foreign.Linker LINKER = BluezInCFfm.LINKER;
 
 // MethodHandles werden erst initialisiert, nachdem die native Library geladen ist.
   private static volatile boolean initialized;
 
+  // Downcalls (initialized after native libraries are loaded)
   private static MethodHandle MH_ADAPTER_GET_DEFAULT;
   private static MethodHandle MH_ADAPTER_FREE;
   private static MethodHandle MH_SET_DISCOVERY_CB;
@@ -35,63 +39,65 @@ private static final java.lang.foreign.Linker LINKER = BluezInCNative.LINKER;
   private static MethodHandle MH_DEVICE_GET_ADDRESS;
   private static MethodHandle MH_DEVICE_GET_NAME;
   private static MethodHandle MH_G_BUS_GET_SYNC;
-  private static MethodHandle MH_G_MAIN_LOOP_NEW;
-private static MethodHandle MH_G_MAIN_LOOP_RUN;
-private static MethodHandle MH_G_MAIN_LOOP_QUIT;
+  private static MethodHandle MH_G_MAIN_LOOP_NEW; 
+  private static MethodHandle MH_G_MAIN_LOOP_RUN;
+  private static MethodHandle MH_G_MAIN_LOOP_QUIT;
 
-  private BincScanFfm() {}
+  private BincScanFfm() {
 
-  /**
-   * Initialisiert alle Downcalls. Muss erst passieren, nachdem libBinc.so und gio-2.0 geladen sind.
+  }
+
+/**
+   * Initializes all required downcalls.
+   * Must run only after the native libraries have been loaded.
    */
   private static void initDowncallsIfNeeded() {
     if (initialized) return;
     synchronized (BincScanFfm.class) {
       if (initialized) return;
 
-      // Jetzt sind die Libraries geladen -> loaderLookup() findet Symbole
-      MH_G_BUS_GET_SYNC = BluezInCNative.downcall("g_bus_get_sync",
+      MH_G_BUS_GET_SYNC = BluezInCFfm.downcall("g_bus_get_sync",
           FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
-      MH_ADAPTER_GET_DEFAULT = BluezInCNative.downcall("binc_adapter_get_default",
+      MH_ADAPTER_GET_DEFAULT = BluezInCFfm.downcall("binc_adapter_get_default",
           FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
-      MH_ADAPTER_FREE = BluezInCNative.downcall("binc_adapter_free",
+      MH_ADAPTER_FREE = BluezInCFfm.downcall("binc_adapter_free",
           FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
 
-      MH_SET_DISCOVERY_CB = BluezInCNative.downcall("binc_adapter_set_discovery_cb",
+      MH_SET_DISCOVERY_CB = BluezInCFfm.downcall("binc_adapter_set_discovery_cb",
           FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
-      MH_START_DISCOVERY = BluezInCNative.downcall("binc_adapter_start_discovery",
+      MH_START_DISCOVERY = BluezInCFfm.downcall("binc_adapter_start_discovery",
           FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
 
-      MH_STOP_DISCOVERY = BluezInCNative.downcall("binc_adapter_stop_discovery",
+      MH_STOP_DISCOVERY = BluezInCFfm.downcall("binc_adapter_stop_discovery",
           FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
 
-      MH_DEVICE_GET_ADDRESS = BluezInCNative.downcall("binc_device_get_address",
+      MH_DEVICE_GET_ADDRESS = BluezInCFfm.downcall("binc_device_get_address",
           FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
-      MH_DEVICE_GET_NAME = BluezInCNative.downcall("binc_device_get_name",
+      MH_DEVICE_GET_NAME = BluezInCFfm.downcall("binc_device_get_name",
           FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
-      MH_G_MAIN_LOOP_NEW = BluezInCNative.downcall("g_main_loop_new",
-    FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+      MH_G_MAIN_LOOP_NEW = BluezInCFfm.downcall("g_main_loop_new",
+          FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
 
-MH_G_MAIN_LOOP_RUN = BluezInCNative.downcall("g_main_loop_run",
-    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+      MH_G_MAIN_LOOP_RUN = BluezInCFfm.downcall("g_main_loop_run",
+          FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
 
-MH_G_MAIN_LOOP_QUIT = BluezInCNative.downcall("g_main_loop_quit",
-    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+      MH_G_MAIN_LOOP_QUIT = BluezInCFfm.downcall("g_main_loop_quit",
+          FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
 
-System.out.println("[scan] downcalls initialized: main_loop_new=" + (MH_G_MAIN_LOOP_NEW != null));
+  System.out.println("[scan] downcalls initialized: main_loop_new=" + (MH_G_MAIN_LOOP_NEW != null));
 
       initialized = true;
     }
   }
 
   /**
-   * C-String (char*) -> Java String (UTF-8).
-   * Wir lesen bis '\0' und begrenzen die maximale Länge (Sicherheit).
+   * Converts a native null-terminated UTF-8 C string to a Java String.
+   * The read is bounded to avoid scanning arbitrary memory.
    */
   private static String readCStringUtf8(MemorySegment cStringPtr) {
     if (cStringPtr == MemorySegment.NULL) return null;
@@ -108,76 +114,86 @@ System.out.println("[scan] downcalls initialized: main_loop_new=" + (MH_G_MAIN_L
     return bytes.toString(StandardCharsets.UTF_8);
   }
 
-  /**
-   * Java-Seite für den Discovery-Callback.
-   * Diese Schnittstelle gehört zur OO-Hülle in Java.
+/**
+   * Listener invoked for each discovered BLE device.
+   * Address is always expected; name may be null if not available.
    */
   @FunctionalInterface
   public interface DeviceFoundListener {
     void onDeviceFound(String address, String name);
   }
 
-  /**
-   * Führt einen Scan für "durationMs" Millisekunden aus und ruft bei jedem gefundenen Gerät den Listener auf.
-   */
-public static void scan(long durationMs, DeviceFoundListener listener) {
-  NativeLibraries.loadBluezInc();
-  initDowncallsIfNeeded();
+ /**
+   * Runs a discovery scan for the given duration.
+   *
+   * Requirements:
+   * - BlueZ must be running
+   * - A Bluetooth adapter must be available
+   *
+   * @param durationMs scan duration in milliseconds
+   * @param listener   callback receiving discovered devices
+   */ 
+  public static void scan(long durationMs, DeviceFoundListener listener) {
 
-  // Main loop in diesem Thread laufen lassen (wichtig!)
-  final MemorySegment mainLoop;
-  try {
-    mainLoop = (MemorySegment) MH_G_MAIN_LOOP_NEW.invokeExact(MemorySegment.NULL, 0);
-  } catch (Throwable t) {
-    throw new RuntimeException("g_main_loop_new failed", t);
-  }
+    // Load native libs before resolving symbols via loaderLookup().
+    NativeLibraries.loadBluezInc();
+    initDowncallsIfNeeded();
 
-  try (Arena arena = Arena.ofShared()) {
-
-    MemorySegment dbusConn;
+    // Main loop in diesem Thread laufen lassen (wichtig!)
+    final MemorySegment mainLoop;
     try {
-      dbusConn = (MemorySegment) MH_G_BUS_GET_SYNC.invokeExact(
-          BluezInCNative.G_BUS_TYPE_SYSTEM,
+      mainLoop = (MemorySegment) MH_G_MAIN_LOOP_NEW.invokeExact(MemorySegment.NULL, 0);
+    } catch (Throwable t) {
+      throw new RuntimeException("g_main_loop_new failed", t);
+    }
+
+    // Keep the upcall stub alive for the whole scan duration.
+    try (Arena arena = Arena.ofShared()) {
+
+      MemorySegment dbusConn;
+      try {
+        dbusConn = (MemorySegment) MH_G_BUS_GET_SYNC.invokeExact(
+          BluezInCFfm.G_BUS_TYPE_SYSTEM,
           MemorySegment.NULL,
           MemorySegment.NULL
-      );
-    } catch (Throwable t) {
-      throw new RuntimeException("g_bus_get_sync failed", t);
-    }
+        );
+      } catch (Throwable t) {
+        throw new RuntimeException("g_bus_get_sync failed", t);
+      }
 
-    if (dbusConn == MemorySegment.NULL) {
-      throw new IllegalStateException("DBus connection is NULL (is BlueZ running?)");
-    }
+      if (dbusConn == MemorySegment.NULL) {
+        throw new IllegalStateException("DBus connection is NULL (is BlueZ running?)");
+      }
 
-    MemorySegment adapter;
-    try {
-      adapter = (MemorySegment) MH_ADAPTER_GET_DEFAULT.invokeExact(dbusConn);
-    } catch (Throwable t) {
-      throw new RuntimeException("binc_adapter_get_default failed", t);
-    }
+      MemorySegment adapter;
+      try {
+        adapter = (MemorySegment) MH_ADAPTER_GET_DEFAULT.invokeExact(dbusConn);
+      } catch (Throwable t) {
+        throw new RuntimeException("binc_adapter_get_default failed", t);
+      }
 
-    if (adapter == MemorySegment.NULL) {
-      throw new IllegalStateException("Adapter is NULL (no hci device?)");
-    }
+      if (adapter == MemorySegment.NULL) {
+        throw new IllegalStateException("Adapter is NULL (no hci device?)");
+      }
 
-    try {
-      // Callback stub bauen + registrieren
-      FunctionDescriptor cbDesc = FunctionDescriptor.ofVoid(
-          ValueLayout.ADDRESS, // Adapter*
-          ValueLayout.ADDRESS  // Device*
-      );
+      try {
+        // Register discovery callback via upcall stub.
+        FunctionDescriptor cbDesc = FunctionDescriptor.ofVoid(
+            ValueLayout.ADDRESS, // Adapter*
+            ValueLayout.ADDRESS  // Device*
+        );
 
-      CallbackState.set(listener);
+        CallbackState.set(listener);
 
-      MethodHandle javaCb = CallbackState.discoveryCallbackHandle();
-      MemorySegment cbStub = LINKER.upcallStub(javaCb, cbDesc, arena);
+        MethodHandle javaCb = CallbackState.discoveryCallbackHandle();
+        MemorySegment cbStub = LINKER.upcallStub(javaCb, cbDesc, arena);
 
-      MH_SET_DISCOVERY_CB.invokeExact(adapter, cbStub);
+        MH_SET_DISCOVERY_CB.invokeExact(adapter, cbStub);
 
-      // Discovery starten
-      MH_START_DISCOVERY.invokeExact(adapter);
+        // Start discovery.
+        MH_START_DISCOVERY.invokeExact(adapter);
 
-      // Stopper: nach durationMs stop discovery + quit loop
+      // Stopper thread: stop discovery and quit loop after durationMs.
       Thread stopper = new Thread(() -> {
         try {
           Thread.sleep(durationMs);
@@ -195,7 +211,7 @@ public static void scan(long durationMs, DeviceFoundListener listener) {
       stopper.setDaemon(true);
       stopper.start();
 
-      // Jetzt blockierend laufen lassen -> Callbacks kommen rein
+      // Run GLib main loop (blocks until quit).
       MH_G_MAIN_LOOP_RUN.invokeExact(mainLoop);
 
     } catch (Throwable t) {
@@ -212,11 +228,10 @@ public static void scan(long durationMs, DeviceFoundListener listener) {
 }
 
   /**
-   * Kleine Hilfsklasse, um den Listener in einem statischen Callback erreichbar zu machen.
+   * Simple static state holder used by the upcall callback.
    *
-   * Hinweis:
-   * - Das ist bewusst einfach und "studentisch".
-   * - Später (bei Multi-Connections) kann man das eleganter designen.
+   * Note: This is sufficient for a single scan operation.
+   * For concurrent scans, this would need redesign.
    */
   private static final class CallbackState {
     private static volatile DeviceFoundListener listener;
@@ -232,8 +247,9 @@ public static void scan(long durationMs, DeviceFoundListener listener) {
     }
 
     /**
-     * Diese Methode wird aus C heraus aufgerufen (via upcallStub).
-     * Signatur muss exakt passen: void (ADDRESS, ADDRESS)
+     * Called from native code (BluezInC) via FFM upcall stub.
+     * Signature must match the callback signature expected by BluezInC:
+     *   void (*cb)(Adapter*, Device*)
      */
     static void onDiscoveryResult(MemorySegment adapterPtr, MemorySegment devicePtr) {
       DeviceFoundListener l = listener;

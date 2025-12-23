@@ -93,17 +93,17 @@ To build and install all modules, run:
 This program scans for nearby Bluetooth devices and prints their addresses and names.
 
 
-### Drive an Anki Overdrive Car
+### Drive an Anki Overdrive Car / Recieve Informations
 
 ```
     java --enable-native-access=ALL-UNNAMED \
       -cp janki-core/target/janki-core-1.0.0-SNAPSHOT.jar:janki-test/target/janki-test-1.0.0-SNAPSHOT.jar \
-      janki.test.DriveTest <MAC>
+      janki.test.CarControlTest <MAC>
 ```
 
 Example:
 
-    janki.test.DriveTest C8:84:C9:33:62:0C
+    janki.test.CarControlTest C8:84:C9:33:62:0C
 
 
 ## Academic Context

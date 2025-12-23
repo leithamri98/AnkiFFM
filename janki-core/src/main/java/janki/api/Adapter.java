@@ -15,6 +15,7 @@ public final class Adapter {
 
   private final String name;
 
+  //constructor
   Adapter(String name) { 
     this.name = name;
   }
@@ -24,15 +25,13 @@ public final class Adapter {
     return name;
   }
 
-   // Returns the default adapter instance.
-  //Note: In this project we use the system's default BlueZ adapter
-   
+  // Returns the default adapter instance. (in tis project we are using system s defalut BlueZ adapter)
   public static Adapter defaultAdapter() {
     return new Adapter("default");
   }
 
-  //creates a Device handle for a known MAC address.
-  //This does not connect automatically.</p>
+  //creates a device handle for a known MAC address.
+  //this does not connect automatically.
   public Device getDevice(String macAddress) {
     Objects.requireNonNull(macAddress, "macAddress");
     return new Device(macAddress);
@@ -45,7 +44,7 @@ public final class Adapter {
     BincScanFfm.scan(durationMs, (address, name) -> {
       if (address == null) return;
 
-      //jedes Gerät nur einmal
+      //each device only one, no duplications
       if (!seenAddresses.add(address)) return;
 
       Device device = new Device(address, name);

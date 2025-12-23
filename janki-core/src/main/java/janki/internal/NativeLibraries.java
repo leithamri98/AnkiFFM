@@ -5,7 +5,9 @@ package janki.internal;
 public final class NativeLibraries {
   private static volatile boolean loaded;
 
-  private NativeLibraries() {}
+  private NativeLibraries() {
+    
+  }
 
   public static void loadBluezInc() {
     if (loaded) return;

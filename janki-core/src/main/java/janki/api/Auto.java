@@ -30,4 +30,12 @@ public final class Auto extends Device {
   public void stop(int accelMmPerSec2) {
     setSpeed(0, accelMmPerSec2);
   }
+
+    //provides access to telemtry data for this car
+    private final ReadAuto reader = new ReadAuto(this);
+
+    //return the telemetry reader associated with this car
+    public ReadAuto reader() {
+      return reader;
+    }
 }
