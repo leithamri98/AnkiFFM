@@ -3,6 +3,7 @@ package de.janki.demo;
 import de.janki.api.Auto;
 import de.janki.api.BluetoothNative;
 import de.janki.api.TelemetryListener;
+import de.janki.api.TrackPosition;
 
 /**
  * test program used to evaluate the API.
@@ -25,7 +26,7 @@ public final class CarControlTest {
     //Driving parameters
     int speed = 400; //mm/s
     int accel = 2000; //mm/s^2
-    long driveMs = 5000; //drive duration in milliseconds
+    long driveMs = 7000; //drive duration in milliseconds
 
     System.out.println("Janki Drive CLI");
     System.out.println("Target: " + mac);
@@ -40,12 +41,17 @@ public final class CarControlTest {
     //wait until the car is ready and services are resolved than connects
     car.connect(); 
 
+    System.out.println("Model/Name: " + car.getName());
+
     System.out.println("Enable SDK mode...");
     //is required before sending drive commands
     car.enableSdkMode();
     Thread.sleep(150);
 
     System.out.println("Start telemetry...");
+
+    System.out.println("Model: " + car.getModel());
+
     //registers telemetry listener for asynchronous vehicle feedback
     car.reader().onTelemetry(new TelemetryListener() {
     
@@ -58,7 +64,22 @@ public final class CarControlTest {
     @Override public void onSpeedUpdate(float speed) {
       System.out.println("Speed echo: " + speed);
     }
+
+  @Override
+  public void onTrackPosition(TrackPosition pos) {
+    System.out.println("TrackPos: roadPieceId=" + pos.roadPieceId()
+        + " locationId=" + pos.locationId()
+        + " offset=" + pos.offset());
+  }
+
   });
+
+  Thread.sleep(300); // IMPORTANT: give notifications time to start
+
+System.out.println("Request battery...");
+de.janki.internal.BincOverdriveFfm.write(de.janki.internal.OverdriveCommands.batteryLevelRequest());
+
+Thread.sleep(700); // wait for 0x1B to arrive
     
     System.out.println("Drive...");
     //sends drive command to the car

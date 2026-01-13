@@ -10,10 +10,31 @@ import de.janki.internal.OverdriveCommands;
  */
 public final class Auto extends Device {
 
-  // Creates a new car 
-  public Auto(String mac) {
-    super(mac);
+public Auto(String mac) {
+  super(mac);
+
+  // Kit-specific mapping: replace with your real MACs
+  if ("DD:0D:05:BE:BF:29".equalsIgnoreCase(mac)) {
+    this.model = Model.SKULL;         // <-- set correct one
+  } else if ("C8:84:C9:33:62:0C".equalsIgnoreCase(mac)) {
+    this.model = Model.GROUNDSHOCK;   // <-- set correct one
+  } else {
+    this.model = Model.UNKNOWN;
   }
+}
+
+  public enum Model {
+  GROUNDSHOCK,
+  SKULL,
+  UNKNOWN
+}
+
+private Model model = Model.UNKNOWN;
+
+public Model getModel() {
+  return model;
+}
+
 
   //enables sdk mode on the car 
   //called before sending drive commands
@@ -31,11 +52,9 @@ public final class Auto extends Device {
     setSpeed(0, accelMmPerSec2);
   }
 
-    //provides access to telemtry data for this car
-    private final ReadAuto reader = new ReadAuto(this);
 
-    //return the telemetry reader associated with this car
-    public ReadAuto reader() {
-      return reader;
-    }
+private final ReadAuto reader = new ReadAuto(this);
+  public ReadAuto reader() { return reader; }
+    
+
 }

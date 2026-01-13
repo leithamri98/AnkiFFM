@@ -84,9 +84,7 @@ To build and install all modules, run:
 
 ### Scan for Bluetooth Devices
 ```
-    java --enable-native-access=ALL-UNNAMED \
-      -cp janki-core/target/janki-core-1.0.0-SNAPSHOT.jar:janki-test/target/janki-test-1.0.0-SNAPSHOT.jar \
-      janki.test.ScanTest
+    java --enable-native-access=ALL-UNNAMED -cp target/test-classes:target/classes de.janki.demo.ScanTest
 ```
 
 
@@ -96,9 +94,7 @@ This program scans for nearby Bluetooth devices and prints their addresses and n
 ### Drive an Anki Overdrive Car / Recieve Informations
 
 ```
-    java --enable-native-access=ALL-UNNAMED \
-      -cp janki-core/target/janki-core-1.0.0-SNAPSHOT.jar:janki-test/target/janki-test-1.0.0-SNAPSHOT.jar \
-      janki.test.CarControlTest <MAC>
+   java --enable-native-access=ALL-UNNAMED   -cp target/test-classes:target/classes   de.janki.demo.CarControlTest C8:84:C9:33:62:0C <MAC>
 ```
 
 Example:

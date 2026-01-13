@@ -49,6 +49,7 @@ public final class BincOverdriveFfm {
   private static MethodHandle MH_DEVICE_SET_SERVICES_RESOLVED_CB;
 
   private static MethodHandle MH_DEVICE_CONNECT;
+  private static MethodHandle MH_DEVICE_DISCONNECT;
 
   private static MethodHandle MH_DEVICE_WRITE_CHAR;
 
@@ -101,6 +102,11 @@ public final class BincOverdriveFfm {
 
     MH_DEVICE_CONNECT = BluezInCFfm.downcall("binc_device_connect",
         FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+
+        MH_DEVICE_DISCONNECT = BluezInCFfm.downcall(
+    "binc_device_disconnect",
+    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS) // Device*
+);
 
     // Write to characteristic (returns gboolean)
     // binc_device_write_char(Device*, serviceUuid, charUuid, GByteArray*, writeType) -> gboolean
@@ -366,6 +372,11 @@ public static synchronized void connect(
    * Synchronous convenience wrapper: waits until "services resolved" or timeout.
    */
   public static void connectBlocking(String address, long timeoutMs) {
+
+     // ensure clean slate
+  try { disconnect(); } catch (Throwable ignored) {}
+  try { Thread.sleep(200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+
     final Object lock = new Object();
     final boolean[] ready = { false };
     final RuntimeException[] err = { null };
@@ -435,31 +446,47 @@ public static synchronized void connect(
  /**
    * Stops the GLib main loop and releases native resources.
    */
-  public static synchronized void disconnect() {
-    try {
-      if (State.mainLoop != MemorySegment.NULL) {
-        MH_G_MAIN_LOOP_QUIT.invokeExact(State.mainLoop);
-      }
-    } catch (Throwable ignored) {}
+public static synchronized void disconnect() {
 
-   try {
-      if (State.arena != null) {
-        State.arena.close(); //invalidates upcall stubs
-      }
-    } catch (Throwable ignored) {}
+  // 0) stop notifications first (prevents callbacks keeping the link active)
+  try { stopReadNotifications(); } catch (Throwable ignored) {}
 
-    State.device = MemorySegment.NULL;
-    State.mainLoop = MemorySegment.NULL;
-    State.arena = null;
+  // 1) ask BlueZ/BluezInC to disconnect the device
+  try {
+    if (State.device != MemorySegment.NULL) {
+      MH_DEVICE_DISCONNECT.invokeExact(State.device);
+    }
+  } catch (Throwable t) {
+    System.err.println("[warn] device_disconnect failed: " + t.getMessage());
+  }
 
-    State.connected = false;
-    State.servicesReady = false;
+  // 2) quit GLib main loop
+  try {
+    if (State.mainLoop != MemorySegment.NULL) {
+      MH_G_MAIN_LOOP_QUIT.invokeExact(State.mainLoop);
+    }
+  } catch (Throwable ignored) {}
 
-    State.onReady = null;
-    State.onConnected = null;
-    State.onError = null;
+  // optional: give BlueZ a short moment
+  try { Thread.sleep(200); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
 
-    State.loopThread = null;
+  // 3) close arena (invalidates upcall stubs)
+  try {
+    if (State.arena != null) {
+      State.arena.close();
+    }
+  } catch (Throwable ignored) {}
+
+  // 4) reset state
+  State.device = MemorySegment.NULL;
+  State.mainLoop = MemorySegment.NULL;
+  State.arena = null;
+  State.connected = false;
+  State.servicesReady = false;
+  State.onReady = null;
+  State.onConnected = null;
+  State.onError = null;
+  State.loopThread = null;
 }
 
    /**

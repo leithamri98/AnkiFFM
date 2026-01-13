@@ -47,7 +47,7 @@ public class Device {
 
   // connect with a default timeout (8 seconds).
   public void connect() {
-    connect(8_000);
+     BincOverdriveFfm.connectBlocking(address, 15000);
   }
 
   //disconnects from the device 

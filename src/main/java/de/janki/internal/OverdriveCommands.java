@@ -100,10 +100,64 @@ public final class OverdriveCommands {
     return (lo & 0xFF) | ((hi & 0xFF) << 8);
   }
 
+  public static int i16le(byte lo, byte hi) {
+  return (short) u16le(lo, hi);
+}
+
+public static long u32le(byte b0, byte b1, byte b2, byte b3) {
+  return ((long)(b0 & 0xFF)) |
+         ((long)(b1 & 0xFF) << 8) |
+         ((long)(b2 & 0xFF) << 16) |
+         ((long)(b3 & 0xFF) << 24);
+}
+
   // Request battery level
   // Expected response message id: 0x1B (payload[0] = percentage)
   public static byte[] batteryLevelRequest() {
     return new byte[] { 0x01, 0x1A };
   }
+
+  public static String hex(byte[] data) {
+  if (data == null) return "";
+  StringBuilder sb = new StringBuilder(data.length * 3);
+  for (byte b : data) sb.append(String.format("%02X ", b));
+  return sb.toString().trim();
+}
+
+/**
+ * Builds a generic 1-byte request frame: [size=0x01, msgId]
+ * Useful for probing unknown request IDs during reverse engineering.
+ */
+public static byte[] oneByteRequest(int msgId) {
+  return new byte[] { 0x01, (byte) (msgId & 0xFF) };
+}
+
+public static boolean isPositionFrame(int msgId) {
+  return msgId == 0x27;
+}
+
+/**
+ * Decodes a track position from the payload of msgId 0x27 / 0x29.
+ *
+ * Observed format (from live captures):
+ * - roadPieceId = payload[1] (unsigned)
+ * - locationId  = payload[0] (unsigned)
+ * - offset      = little-endian uint16 at payload[6..7]
+ *
+ * This matches stable values in our tests (roadPieceId sequence and offset range).
+ */
+public static int decodeRoadPieceId(byte[] p) {
+  return (p.length > 1) ? (p[1] & 0xFF) : -1;
+}
+
+public static int decodeLocationId(byte[] p) {
+  return (p.length > 0) ? (p[0] & 0xFF) : -1;
+}
+
+public static int decodeOffset(byte[] p) {
+  // observed: p[6]=low, p[7]=high
+  if (p.length > 7) return u16le(p[6], p[7]);
+  return -1;
+}
 
 }

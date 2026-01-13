@@ -17,9 +17,11 @@ public final class ReadAuto {
   //registered telemetry Listener 
   private TelemetryListener listener;
 
-  //constructor
-  ReadAuto(Auto auto) {
-  }
+private final Auto auto;
+
+ReadAuto(Auto auto) {
+  this.auto = auto;
+}
 
  //recieves telemetry data from Vehicle 
 public void onTelemetry(TelemetryListener listener) {
@@ -29,8 +31,11 @@ public void onTelemetry(TelemetryListener listener) {
   //reset parser before precessing new notifications
   OverdriveCommands.resetParser();
 
+
+
   //Start recieving Read characteristic notifications
   BincOverdriveFfm.startReadNotifications(bytes -> {
+
     OverdriveCommands.feedNotify(bytes, msg -> {
       int id = msg.msgId();
       byte[] p = msg.payload();
@@ -41,11 +46,25 @@ public void onTelemetry(TelemetryListener listener) {
         listener.onSpeedUpdate(speedEcho);
       }
 
+      // Position / localization frames (vehicle -> controller)
+if (id == 0x27 || id == 0x29) {
+  listener.onPositionFrame(id, p);
+}
+
+if (OverdriveCommands.isPositionFrame(id) && p.length >= 8) {
+  int roadPieceId = OverdriveCommands.decodeRoadPieceId(p);
+  int locationId  = OverdriveCommands.decodeLocationId(p);
+  int offset      = OverdriveCommands.decodeOffset(p);
+
+  listener.onTrackPosition(new de.janki.api.TrackPosition(roadPieceId, locationId, offset));
+}
+
+
       // Battery level response, Paylod[0] contains battery percentage 
-      if (id == 0x1B && p.length >= 1) {
-      int percent = p[0] & 0xFF;
-      listener.onBatteryUpdate(percent);
-      }
+if (id == 0x1B && p.length >= 1) {
+  int percent = p[0] & 0xFF;
+  if (percent <= 100) listener.onBatteryUpdate(percent);
+}
     });
   });
   
