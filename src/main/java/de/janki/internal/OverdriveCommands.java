@@ -18,11 +18,12 @@ import java.util.function.Consumer;
  */
 public final class OverdriveCommands {
 
-  private OverdriveCommands() {
+  private OverdriveCommands() {}
 
-  }
 
-  //Write commands (controller -> vehicle) 
+   //--------------------------------------------------------------
+  // --- Write commands (controller -> vehicle)  ---
+  //--------------------------------------------------------------
 
   //builds the command enabling SDK mode on the vehicle.
   //SDK mode must be enabled before drive commands are accepted.
@@ -39,6 +40,29 @@ public final class OverdriveCommands {
         (byte) (speed & 0xFF), (byte) ((speed >>> 8) & 0xFF),
         (byte) (accel & 0xFF), (byte) ((accel >>> 8) & 0xFF)
     };
+  }
+
+  // --- lane change ---
+// Frame (size=11): [0x0B, 0x25, speed(u16le), accel(u16le), offset(float le), hop_intent, tag]
+  public static byte[] changeLane(short speed, short accel, float offsetMm) {
+    byte[] off = f32le(offsetMm);
+    return new byte[] {
+      0x0B, (byte) 0x25,
+      (byte) (speed & 0xFF), (byte) ((speed >>> 8) & 0xFF),
+      (byte) (accel & 0xFF), (byte) ((accel >>> 8) & 0xFF),
+      off[0], off[1], off[2], off[3],
+      0x00, // hop_intent
+      0x00  // tag
+    };
+  }
+
+  // --- lane calibration (must be sent once before lane change) ---
+  // Common protocol id for SET_OFFSET_FROM_ROAD_CENTER is 0x2C.
+  // If it doesn't work, we can adjust later.
+  public static byte[] setOffsetFromRoadCenter(float offsetMm) {
+    final byte SET_OFFSET_FROM_ROAD_CENTER = (byte) 0x2C;
+    byte[] off = f32le(offsetMm);
+    return new byte[] { 0x05, SET_OFFSET_FROM_ROAD_CENTER, off[0], off[1], off[2], off[3] };
   }
 
   //--------------------------------------------------------------
@@ -100,64 +124,103 @@ public final class OverdriveCommands {
     return (lo & 0xFF) | ((hi & 0xFF) << 8);
   }
 
-  public static int i16le(byte lo, byte hi) {
-  return (short) u16le(lo, hi);
-}
+  public static int u8(byte b) {
+    return b & 0xFF;
+  }
 
-public static long u32le(byte b0, byte b1, byte b2, byte b3) {
-  return ((long)(b0 & 0xFF)) |
+  /**
+  * Speed echo frame:
+  * msgId 0x36, payload length >= 4, first two bytes = speed (u16le).
+  */
+  public static Integer tryDecodeSpeedEcho(int msgId, byte[] payload) {
+    if (msgId != 0x36 || payload == null || payload.length < 2) return null;
+    return u16le(payload[0], payload[1]); 
+  }
+
+  /**
+  * Track position frames (observed msg ids 0x27 and 0x29).
+  * We currently decode these as:
+  * roadPieceId = payload[1]
+  * locationId  = payload[0]
+  * offset      = u16le(payload[10], payload[11])   (raw)
+  *
+  * NOTE: This is based on observed stable values in your tests.
+  */
+  public static de.janki.api.TrackPosition tryDecodeTrackPosition(int msgId, byte[] payload) {
+    if ((msgId != 0x27 && msgId != 0x29) || payload == null || payload.length < 12) return null;
+
+    int locationId = u8(payload[0]);
+    int roadPieceId = u8(payload[1]);
+    int offset = u16le(payload[10], payload[11]);
+
+    // Some frames are "invalid marker" (0/0/65535). We filter them out.
+    if (roadPieceId == 0 && locationId == 0 && offset == 65535) return null;
+
+    return new de.janki.api.TrackPosition(roadPieceId, locationId, offset);
+  }
+
+  public static int i16le(byte lo, byte hi) {
+    return (short) u16le(lo, hi);
+  }
+
+  public static long u32le(byte b0, byte b1, byte b2, byte b3) {
+    return ((long)(b0 & 0xFF)) |
          ((long)(b1 & 0xFF) << 8) |
          ((long)(b2 & 0xFF) << 16) |
          ((long)(b3 & 0xFF) << 24);
-}
-
-  // Request battery level
-  // Expected response message id: 0x1B (payload[0] = percentage)
-  public static byte[] batteryLevelRequest() {
-    return new byte[] { 0x01, 0x1A };
   }
 
   public static String hex(byte[] data) {
-  if (data == null) return "";
-  StringBuilder sb = new StringBuilder(data.length * 3);
-  for (byte b : data) sb.append(String.format("%02X ", b));
-  return sb.toString().trim();
-}
+    if (data == null) return "";
+    StringBuilder sb = new StringBuilder(data.length * 3);
+    for (byte b : data) sb.append(String.format("%02X ", b));
+    return sb.toString().trim();
+  }
 
-/**
- * Builds a generic 1-byte request frame: [size=0x01, msgId]
- * Useful for probing unknown request IDs during reverse engineering.
- */
-public static byte[] oneByteRequest(int msgId) {
-  return new byte[] { 0x01, (byte) (msgId & 0xFF) };
-}
+  /**
+  * Builds a generic 1-byte request frame: [size=0x01, msgId]
+  * Useful for probing unknown request IDs during reverse engineering.
+  */
+  public static byte[] oneByteRequest(int msgId) {
+    return new byte[] { 0x01, (byte) (msgId & 0xFF) };
+  }
 
-public static boolean isPositionFrame(int msgId) {
-  return msgId == 0x27;
-}
+  public static boolean isPositionFrame(int msgId) {
+    return msgId == 0x27;
+  }
 
-/**
- * Decodes a track position from the payload of msgId 0x27 / 0x29.
- *
- * Observed format (from live captures):
- * - roadPieceId = payload[1] (unsigned)
- * - locationId  = payload[0] (unsigned)
- * - offset      = little-endian uint16 at payload[6..7]
- *
- * This matches stable values in our tests (roadPieceId sequence and offset range).
- */
-public static int decodeRoadPieceId(byte[] p) {
-  return (p.length > 1) ? (p[1] & 0xFF) : -1;
-}
+  /**
+  * Decodes a track position from the payload of msgId 0x27 / 0x29.
+  *
+  * Observed format (from live captures):
+  * - roadPieceId = payload[1] (unsigned)
+  * - locationId  = payload[0] (unsigned)
+  * - offset      = little-endian uint16 at payload[6..7]
+  *
+  * This matches stable values in our tests (roadPieceId sequence and offset range).
+  */
+  public static int decodeRoadPieceId(byte[] p) {
+    return (p.length > 1) ? (p[1] & 0xFF) : -1;
+  }
 
-public static int decodeLocationId(byte[] p) {
-  return (p.length > 0) ? (p[0] & 0xFF) : -1;
-}
+  public static int decodeLocationId(byte[] p) {
+    return (p.length > 0) ? (p[0] & 0xFF) : -1;
+  }
 
-public static int decodeOffset(byte[] p) {
-  // observed: p[6]=low, p[7]=high
-  if (p.length > 7) return u16le(p[6], p[7]);
-  return -1;
-}
+  public static int decodeOffset(byte[] p) {
+    // observed: p[6]=low, p[7]=high
+    if (p.length > 7) return u16le(p[6], p[7]);
+    return -1;
+  }
+
+  private static byte[] f32le(float f) {
+    int bits = Float.floatToIntBits(f);
+    return new byte[] {
+      (byte) (bits & 0xFF),
+      (byte) ((bits >>> 8) & 0xFF),
+      (byte) ((bits >>> 16) & 0xFF),
+      (byte) ((bits >>> 24) & 0xFF)
+    };
+  }
 
 }

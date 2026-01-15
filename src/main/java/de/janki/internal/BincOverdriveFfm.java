@@ -448,10 +448,10 @@ public static synchronized void connect(
    */
 public static synchronized void disconnect() {
 
-  // 0) stop notifications first (prevents callbacks keeping the link active)
+  // stop notifications first (prevents callbacks keeping the link active)
   try { stopReadNotifications(); } catch (Throwable ignored) {}
 
-  // 1) ask BlueZ/BluezInC to disconnect the device
+  // ask BlueZ/BluezInC to disconnect the device
   try {
     if (State.device != MemorySegment.NULL) {
       MH_DEVICE_DISCONNECT.invokeExact(State.device);
@@ -460,24 +460,24 @@ public static synchronized void disconnect() {
     System.err.println("[warn] device_disconnect failed: " + t.getMessage());
   }
 
-  // 2) quit GLib main loop
+  //quit GLib main loop
   try {
     if (State.mainLoop != MemorySegment.NULL) {
       MH_G_MAIN_LOOP_QUIT.invokeExact(State.mainLoop);
     }
   } catch (Throwable ignored) {}
 
-  // optional: give BlueZ a short moment
+  // give BlueZ a short moment
   try { Thread.sleep(200); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
 
-  // 3) close arena (invalidates upcall stubs)
+  // close arena (invalidates upcall stubs)
   try {
     if (State.arena != null) {
       State.arena.close();
     }
   } catch (Throwable ignored) {}
 
-  // 4) reset state
+  //reset state
   State.device = MemorySegment.NULL;
   State.mainLoop = MemorySegment.NULL;
   State.arena = null;

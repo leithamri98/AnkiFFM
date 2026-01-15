@@ -13,11 +13,10 @@ public final class Auto extends Device {
 public Auto(String mac) {
   super(mac);
 
-  // Kit-specific mapping: replace with your real MACs
   if ("DD:0D:05:BE:BF:29".equalsIgnoreCase(mac)) {
-    this.model = Model.SKULL;         // <-- set correct one
+    this.model = Model.SKULL;         
   } else if ("C8:84:C9:33:62:0C".equalsIgnoreCase(mac)) {
-    this.model = Model.GROUNDSHOCK;   // <-- set correct one
+    this.model = Model.GROUNDSHOCK;   
   } else {
     this.model = Model.UNKNOWN;
   }
@@ -55,6 +54,18 @@ public Model getModel() {
 
 private final ReadAuto reader = new ReadAuto(this);
   public ReadAuto reader() { return reader; }
+
+// Call once after SDK mode, before first lane change
+public void calibrateLaneOffset() {
+  BincOverdriveFfm.write(de.janki.internal.OverdriveCommands.setOffsetFromRoadCenter(0.0f));
+}
+
+// Lane change: offset in mm (e.g. +50 = right, -50 = left)
+public void changeLane(float offsetMm) {
+  short speed = 400;
+  short accel = 2000;
+  BincOverdriveFfm.write(de.janki.internal.OverdriveCommands.changeLane(speed, accel, offsetMm));
+}
     
 
 }

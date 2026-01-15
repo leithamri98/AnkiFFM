@@ -3,6 +3,7 @@ package de.janki.demo;
 import de.janki.api.Auto;
 import de.janki.api.BluetoothNative;
 import de.janki.api.TelemetryListener;
+import de.janki.api.RoadPieceType;
 import de.janki.api.TrackPosition;
 
 /**
@@ -28,7 +29,6 @@ public final class CarControlTest {
     int accel = 2000; //mm/s^2
     long driveMs = 7000; //drive duration in milliseconds
 
-    System.out.println("Janki Drive CLI");
     System.out.println("Target: " + mac);
 
     //intiliazes bluetooth-BlueZ infrastructure
@@ -41,8 +41,6 @@ public final class CarControlTest {
     //wait until the car is ready and services are resolved than connects
     car.connect(); 
 
-    System.out.println("Model/Name: " + car.getName());
-
     System.out.println("Enable SDK mode...");
     //is required before sending drive commands
     car.enableSdkMode();
@@ -50,41 +48,50 @@ public final class CarControlTest {
 
     System.out.println("Start telemetry...");
 
-    System.out.println("Model: " + car.getModel());
+    System.out.println("Car Model: " + car.getModel());
 
     //registers telemetry listener for asynchronous vehicle feedback
     car.reader().onTelemetry(new TelemetryListener() {
     
-      //battery level reported by the car (0-100)
-    @Override public void onBatteryUpdate(int percent) {
-      System.out.println("Battery: " + percent + "%");
+      //return the applied driving speed
+      @Override 
+      public void onSpeedUpdate(float speed) {
+        System.out.println("Speed echo: " + speed);
+      }
+
+      @Override
+      public void onTrackPosition(TrackPosition pos) {
+      System.out.println(
+          "TrackPos: " + pos.pieceType()
+              + " roadPieceId=" + pos.roadPieceId()
+              + " locationId=" + pos.locationId()
+              + " offset=" + pos.offset()
+      );
     }
-    
-    //return the applied driving speed
-    @Override public void onSpeedUpdate(float speed) {
-      System.out.println("Speed echo: " + speed);
-    }
+    });
 
-  @Override
-  public void onTrackPosition(TrackPosition pos) {
-    System.out.println("TrackPos: roadPieceId=" + pos.roadPieceId()
-        + " locationId=" + pos.locationId()
-        + " offset=" + pos.offset());
-  }
-
-  });
-
-  Thread.sleep(300); // IMPORTANT: give notifications time to start
-
-System.out.println("Request battery...");
-de.janki.internal.BincOverdriveFfm.write(de.janki.internal.OverdriveCommands.batteryLevelRequest());
-
-Thread.sleep(700); // wait for 0x1B to arrive
-    
-    System.out.println("Drive...");
+    Thread.sleep(300); // give notifications time to start
+      
+    System.out.println("-----Drive-----");
     //sends drive command to the car
     car.setSpeed(speed, accel);
+    Thread.sleep(1000);
+
+    System.out.println("Calibrate lane offset...");
+car.calibrateLaneOffset();
+Thread.sleep(150);
+
+
+System.out.println("Lane change right...");
+car.changeLane(+50.0f);
+Thread.sleep(1500);
+
+System.out.println("Lane change left...");
+car.changeLane(-50.0f);
+Thread.sleep(1500);
+    
     Thread.sleep(driveMs);
+
 
     System.out.println("Stop...");
     //stops the car by setting speed to zero
@@ -95,6 +102,6 @@ Thread.sleep(700); // wait for 0x1B to arrive
     //disconnects from the car and stop telemtry
     car.disconnect();
 
-    System.out.println("Done.");
+    System.out.println("-----Done-----");
   }
 }
