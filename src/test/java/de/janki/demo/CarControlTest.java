@@ -78,20 +78,19 @@ public final class CarControlTest {
     Thread.sleep(1000);
 
     System.out.println("Calibrate lane offset...");
-car.calibrateLaneOffset();
-Thread.sleep(150);
+    car.calibrateLaneOffset();
+    Thread.sleep(150);
 
 
-System.out.println("Lane change right...");
-car.changeLane(+50.0f);
-Thread.sleep(1500);
+    System.out.println("Lane change right...");
+    car.changeLane(+50.0f);
+    Thread.sleep(1500);
 
-System.out.println("Lane change left...");
-car.changeLane(-50.0f);
-Thread.sleep(1500);
+    System.out.println("Lane change left...");
+    car.changeLane(-50.0f);
+    Thread.sleep(1500);
     
     Thread.sleep(driveMs);
-
 
     System.out.println("Stop...");
     //stops the car by setting speed to zero

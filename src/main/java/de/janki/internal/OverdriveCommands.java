@@ -43,7 +43,7 @@ public final class OverdriveCommands {
   }
 
   // --- lane change ---
-// Frame (size=11): [0x0B, 0x25, speed(u16le), accel(u16le), offset(float le), hop_intent, tag]
+  // Frame (size=11): [0x0B, 0x25, speed(u16le), accel(u16le), offset(float le), hop_intent, tag]
   public static byte[] changeLane(short speed, short accel, float offsetMm) {
     byte[] off = f32le(offsetMm);
     return new byte[] {
@@ -159,10 +159,11 @@ public final class OverdriveCommands {
     return new de.janki.api.TrackPosition(roadPieceId, locationId, offset);
   }
 
+  // Decodes a signed 16-bit integer from little-endian byte order.
   public static int i16le(byte lo, byte hi) {
     return (short) u16le(lo, hi);
   }
-
+  // Decodes an unsigned 32-bit integer from little-endian byte order.
   public static long u32le(byte b0, byte b1, byte b2, byte b3) {
     return ((long)(b0 & 0xFF)) |
          ((long)(b1 & 0xFF) << 8) |
@@ -170,6 +171,7 @@ public final class OverdriveCommands {
          ((long)(b3 & 0xFF) << 24);
   }
 
+  // Converts a byte array into a human-readable hexadecimal string.
   public static String hex(byte[] data) {
     if (data == null) return "";
     StringBuilder sb = new StringBuilder(data.length * 3);
@@ -213,6 +215,12 @@ public final class OverdriveCommands {
     return -1;
   }
 
+  /**
+ * Encodes a 32-bit floating-point value into little-endian byte order.
+ *
+ * The float is converted to its IEEE 754 bit representation and then
+ * split into four bytes (least significant byte first).
+ */
   private static byte[] f32le(float f) {
     int bits = Float.floatToIntBits(f);
     return new byte[] {

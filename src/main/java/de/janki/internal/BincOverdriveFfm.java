@@ -1,6 +1,5 @@
 package de.janki.internal;
 
-import java.io.ByteArrayOutputStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -9,7 +8,6 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodType;
-import java.nio.charset.StandardCharsets;
 
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -62,7 +60,6 @@ public final class BincOverdriveFfm {
   // GByteArray helpers (glib)
   private static MethodHandle MH_G_BYTE_ARRAY_NEW;
   private static MethodHandle MH_G_BYTE_ARRAY_APPEND;
-  // Optional: später unref/free (lassen wir im Demo weg, um keine Use-after-free zu riskieren)
 
   private BincOverdriveFfm() {
 
@@ -158,7 +155,6 @@ public final class BincOverdriveFfm {
     static volatile Arena arena; 
 
     static volatile boolean servicesReady;
-
     static volatile boolean connected;
 
     static volatile Runnable onReady;            // fired when services resolved
@@ -275,43 +271,42 @@ public final class BincOverdriveFfm {
    * @param onNotify    unused here (notifications handled in BincReadFfm)
    * @param onError     callback for failures
    */
-public static synchronized void connect(
-    String address, Runnable onConnected, 
-    Runnable onReady, 
-    java.util.function.Consumer<byte[]> onNotify, 
-    java.util.function.BiConsumer<String, Throwable> onError 
-  ) {
+  public static synchronized void connect(
+      String address, Runnable onConnected, 
+      Runnable onReady, 
+      java.util.function.Consumer<byte[]> onNotify, 
+      java.util.function.BiConsumer<String, Throwable> onError ) {
   
-  quietBluezInc();
-  NativeLibraries.loadBluezInc();
-  initDowncallsIfNeeded();
+    quietBluezInc();
+    NativeLibraries.loadBluezInc();
+    initDowncallsIfNeeded();
 
-  // If a previous loop is active, stop it first.
-  if (State.arena != null || State.loopThread != null) {
-    disconnect();
-  }
+    // If a previous loop is active, stop it first.
+    if (State.arena != null || State.loopThread != null) {
+      disconnect();
+    }
 
-  State.onConnected = onConnected;
-  State.onReady = onReady;
-  State.onError = onError;
+    State.onConnected = onConnected;
+    State.onReady = onReady;
+    State.onError = onError;
 
-  // WICHTIG: ALLES in EINEM Thread (Setup + connect + loop)
-  Thread t = new Thread(() -> {
-    try {
-      State.arena = Arena.ofShared();
-      Arena arena = State.arena;
+    // WICHTIG: ALLES in EINEM Thread (Setup + connect + loop)
+    Thread t = new Thread(() -> {
+      try {
+        State.arena = Arena.ofShared();
+        Arena arena = State.arena;
 
-      MemorySegment dbusConn = (MemorySegment) MH_G_BUS_GET_SYNC.invokeExact(
-          BluezInCFfm.G_BUS_TYPE_SYSTEM, MemorySegment.NULL, MemorySegment.NULL);
+        MemorySegment dbusConn = (MemorySegment) MH_G_BUS_GET_SYNC.invokeExact(
+            BluezInCFfm.G_BUS_TYPE_SYSTEM, MemorySegment.NULL, MemorySegment.NULL);
 
-      if (dbusConn == MemorySegment.NULL) {
-        throw new IllegalStateException("DBus connection NULL");
-      }
+        if (dbusConn == MemorySegment.NULL) {
+          throw new IllegalStateException("DBus connection NULL");
+        }
 
-      MemorySegment adapter = (MemorySegment) MH_ADAPTER_GET_DEFAULT.invokeExact(dbusConn);
-      if (adapter == MemorySegment.NULL) {
-        throw new IllegalStateException("Adapter NULL");
-      }
+        MemorySegment adapter = (MemorySegment) MH_ADAPTER_GET_DEFAULT.invokeExact(dbusConn);
+        if (adapter == MemorySegment.NULL) {
+          throw new IllegalStateException("Adapter NULL");
+        }
 
       try {
         MemorySegment addrC = BluezInCFfm.cString(arena, address);
@@ -357,25 +352,25 @@ public static synchronized void connect(
         try { MH_ADAPTER_FREE.invokeExact(adapter); } catch (Throwable ignored) {}
       }
 
-    } catch (Throwable e) {
-      var err = State.onError;
-      if (err != null) err.accept("connect/mainloop failed", e);
-    }
-  }, "binc-thread");
+      } catch (Throwable e) {
+        var err = State.onError;
+        if (err != null) err.accept("connect/mainloop failed", e);
+      }
+    }, "binc-thread");
 
-  t.setDaemon(true);
-  State.loopThread = t;
-  t.start();
-}
+    t.setDaemon(true);
+    State.loopThread = t;
+    t.start();
+  }
 
   /**
    * Synchronous convenience wrapper: waits until "services resolved" or timeout.
    */
   public static void connectBlocking(String address, long timeoutMs) {
 
-     // ensure clean slate
-  try { disconnect(); } catch (Throwable ignored) {}
-  try { Thread.sleep(200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    // ensure clean slate
+    try { disconnect(); } catch (Throwable ignored) {}
+    try { Thread.sleep(200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
 
     final Object lock = new Object();
     final boolean[] ready = { false };
@@ -397,29 +392,29 @@ public static synchronized void connect(
           lock.notifyAll();
         }
       }
-  );
+    );
 
-  long deadline = System.currentTimeMillis() + timeoutMs;
+    long deadline = System.currentTimeMillis() + timeoutMs;
 
-  synchronized (lock) {
-    while (!ready[0] && err[0] == null) {
-      long remaining = deadline - System.currentTimeMillis();
-      if (remaining <= 0) break;
-      try {
-        lock.wait(remaining);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new RuntimeException("Interrupted while waiting for ready", e);
+    synchronized (lock) {
+      while (!ready[0] && err[0] == null) {
+        long remaining = deadline - System.currentTimeMillis();
+        if (remaining <= 0) break;
+        try {
+          lock.wait(remaining);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new RuntimeException("Interrupted while waiting for ready", e);
+        }
       }
     }
-  }
 
-  if (err[0] != null) throw err[0];
-  if (!ready[0]) {
-    try { disconnect(); } catch (Throwable ignored) {}
-    throw new IllegalStateException("Timeout waiting for services resolved (onReady)");
+    if (err[0] != null) throw err[0];
+    if (!ready[0]) {
+      try { disconnect(); } catch (Throwable ignored) {}
+      throw new IllegalStateException("Timeout waiting for services resolved (onReady)");
+    }
   }
-}
 
   /**
    * Writes a raw command frame to the vehicle.
@@ -440,54 +435,54 @@ public static synchronized void connect(
       BiConsumer<String, Throwable> err = State.onError;
       if (err != null) err.accept("connect failed", t);
     
+    }
   }
-}
 
  /**
    * Stops the GLib main loop and releases native resources.
    */
-public static synchronized void disconnect() {
+  public static synchronized void disconnect() {
 
-  // stop notifications first (prevents callbacks keeping the link active)
-  try { stopReadNotifications(); } catch (Throwable ignored) {}
+    // stop notifications first (prevents callbacks keeping the link active)
+    try { stopReadNotifications(); } catch (Throwable ignored) {}
 
-  // ask BlueZ/BluezInC to disconnect the device
-  try {
-    if (State.device != MemorySegment.NULL) {
-      MH_DEVICE_DISCONNECT.invokeExact(State.device);
+    // ask BlueZ/BluezInC to disconnect the device
+    try {
+      if (State.device != MemorySegment.NULL) {
+        MH_DEVICE_DISCONNECT.invokeExact(State.device);
+      }
+    } catch (Throwable t) {
+      System.err.println("[warn] device_disconnect failed: " + t.getMessage());
     }
-  } catch (Throwable t) {
-    System.err.println("[warn] device_disconnect failed: " + t.getMessage());
+
+    //quit GLib main loop
+    try {
+      if (State.mainLoop != MemorySegment.NULL) {
+        MH_G_MAIN_LOOP_QUIT.invokeExact(State.mainLoop);
+      }
+    } catch (Throwable ignored) {}
+
+    // give BlueZ a short moment
+    try { Thread.sleep(200); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+
+    // close arena (invalidates upcall stubs)
+    try {
+      if (State.arena != null) {
+        State.arena.close();
+      }
+    } catch (Throwable ignored) {}
+
+    //reset state
+    State.device = MemorySegment.NULL;
+    State.mainLoop = MemorySegment.NULL;
+    State.arena = null;
+    State.connected = false;
+    State.servicesReady = false;
+    State.onReady = null;
+    State.onConnected = null;
+    State.onError = null;
+    State.loopThread = null;
   }
-
-  //quit GLib main loop
-  try {
-    if (State.mainLoop != MemorySegment.NULL) {
-      MH_G_MAIN_LOOP_QUIT.invokeExact(State.mainLoop);
-    }
-  } catch (Throwable ignored) {}
-
-  // give BlueZ a short moment
-  try { Thread.sleep(200); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
-
-  // close arena (invalidates upcall stubs)
-  try {
-    if (State.arena != null) {
-      State.arena.close();
-    }
-  } catch (Throwable ignored) {}
-
-  //reset state
-  State.device = MemorySegment.NULL;
-  State.mainLoop = MemorySegment.NULL;
-  State.arena = null;
-  State.connected = false;
-  State.servicesReady = false;
-  State.onReady = null;
-  State.onConnected = null;
-  State.onError = null;
-  State.loopThread = null;
-}
 
    /**
    * Starts BLE notifications on the Anki READ characteristic.

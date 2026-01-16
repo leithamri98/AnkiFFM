@@ -3,8 +3,6 @@ package de.janki.api;
 import de.janki.internal.BincOverdriveFfm;
 import de.janki.internal.OverdriveCommands;
 
-
-
 /**
  * Reads telemetry from an Anki Overdrive vehicle via BLE notifications.
  */
@@ -35,7 +33,6 @@ public final class ReadAuto {
 
         // Track position frames (observed ids: 0x27 and 0x29)
         if (id == 0x27 && p.length >= 8) {
-          // layout we observed:
           // p[0] = locationId
           // p[1] = roadPieceId
           // p[2..3] = constant(?) (0x10 0xBF)
@@ -51,14 +48,14 @@ public final class ReadAuto {
           }
         }
 
-        // 2) speed echo
+        //speed echo
         Integer speed = OverdriveCommands.tryDecodeSpeedEcho(id, p);
         if (speed != null) {
           listener.onSpeedUpdate(speed);
           return;
         }
 
-        // 3) track position
+        //track position
         TrackPosition pos = OverdriveCommands.tryDecodeTrackPosition(id, p);
         if (pos != null) {
           listener.onTrackPosition(pos);

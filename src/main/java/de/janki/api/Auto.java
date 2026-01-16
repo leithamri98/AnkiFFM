@@ -5,22 +5,21 @@ import de.janki.internal.OverdriveCommands;
 
 /**
  * API for controlling an Anki Overdrive car.
- *
  * This class represents a single vehicle identified by its Bluetooth MAC address.
  */
 public final class Auto extends Device {
 
-public Auto(String mac) {
-  super(mac);
+  public Auto(String mac) {
+    super(mac);
 
-  if ("DD:0D:05:BE:BF:29".equalsIgnoreCase(mac)) {
-    this.model = Model.SKULL;         
-  } else if ("C8:84:C9:33:62:0C".equalsIgnoreCase(mac)) {
-    this.model = Model.GROUNDSHOCK;   
-  } else {
-    this.model = Model.UNKNOWN;
+    if ("DD:0D:05:BE:BF:29".equalsIgnoreCase(mac)) {
+      this.model = Model.SKULL;         
+    } else if ("C8:84:C9:33:62:0C".equalsIgnoreCase(mac)) {
+      this.model = Model.GROUNDSHOCK;   
+    } else {
+      this.model = Model.UNKNOWN;
+    }
   }
-}
 
   public enum Model {
   GROUNDSHOCK,
@@ -28,12 +27,11 @@ public Auto(String mac) {
   UNKNOWN
 }
 
-private Model model = Model.UNKNOWN;
+  private Model model = Model.UNKNOWN;
 
-public Model getModel() {
-  return model;
-}
-
+  public Model getModel() {
+    return model;
+  }
 
   //enables sdk mode on the car 
   //called before sending drive commands
@@ -52,20 +50,21 @@ public Model getModel() {
   }
 
 
-private final ReadAuto reader = new ReadAuto(this);
-  public ReadAuto reader() { return reader; }
+  private final ReadAuto reader = new ReadAuto(this);
+    public ReadAuto reader() { 
+      return reader; 
+    }
 
-// Call once after SDK mode, before first lane change
-public void calibrateLaneOffset() {
-  BincOverdriveFfm.write(de.janki.internal.OverdriveCommands.setOffsetFromRoadCenter(0.0f));
-}
+  // Call once after SDK mode, before first lane change
+  public void calibrateLaneOffset() {
+    BincOverdriveFfm.write(OverdriveCommands.setOffsetFromRoadCenter(0.0f));
+  }
 
-// Lane change: offset in mm (e.g. +50 = right, -50 = left)
-public void changeLane(float offsetMm) {
-  short speed = 400;
-  short accel = 2000;
-  BincOverdriveFfm.write(de.janki.internal.OverdriveCommands.changeLane(speed, accel, offsetMm));
-}
-    
+  // Lane change: offset in mm (e.g. +50 = right, -50 = left)
+  public void changeLane(float offsetMm) {
+    short speed = 400;
+    short accel = 2000;
+    BincOverdriveFfm.write(OverdriveCommands.changeLane(speed, accel, offsetMm));
+  }
 
 }
