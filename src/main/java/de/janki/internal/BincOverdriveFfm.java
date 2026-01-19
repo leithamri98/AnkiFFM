@@ -422,6 +422,7 @@ public final class BincOverdriveFfm {
    */
   public static synchronized void write(byte[] payload) {
     if (payload == null || payload.length == 0) return;
+
     if (State.device == MemorySegment.NULL || State.arena == null) {
       throw new IllegalStateException("Not connected (device/arena missing)");
     }

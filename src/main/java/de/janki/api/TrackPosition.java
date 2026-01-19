@@ -12,10 +12,11 @@ import java.util.Set;
 public record TrackPosition(int roadPieceId, int locationId, int offset) {
 
   public boolean isValid() {
-    // we observed "empty frames" as 0/0/65535
-    return !(roadPieceId == 0 && locationId == 0 && offset == 0xFFFF);
+    // observed invalid/empty frames
+    return !((roadPieceId == 0 && locationId == 0 && offset == 0xFFFF)
+          || (roadPieceId == 0 && locationId == 0 && offset == 0));
   }
-
+  
   public RoadPieceType pieceType() {
     return RoadPieceType.fromRoadPieceId(roadPieceId);
   }

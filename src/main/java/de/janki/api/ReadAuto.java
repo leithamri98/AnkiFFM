@@ -31,21 +31,10 @@ public final class ReadAuto {
         int id = msg.msgId();
         byte[] p = msg.payload();
 
-        // Track position frames (observed ids: 0x27 and 0x29)
-        if (id == 0x27 && p.length >= 8) {
-          // p[0] = locationId
-          // p[1] = roadPieceId
-          // p[2..3] = constant(?) (0x10 0xBF)
-          // p[4..5] = constant(?) (0x1F 0x49)
-          // p[6..7] = offset (u16le)
-          int locationId = p[0] & 0xFF;
-          int roadPieceId = p[1] & 0xFF;
-          int offset = OverdriveCommands.u16le(p[6], p[7]);
-
-          TrackPosition pos = new TrackPosition(roadPieceId, locationId, offset);
-          if (pos.isValid()) {
-            listener.onTrackPosition(pos);
-          }
+        // Ping response (Vehicle -> Controller)
+        if (id == 0x17) {
+          listener.onPingResponse();
+          return;
         }
 
         //speed echo
@@ -57,7 +46,7 @@ public final class ReadAuto {
 
         //track position
         TrackPosition pos = OverdriveCommands.tryDecodeTrackPosition(id, p);
-        if (pos != null) {
+        if (pos != null && pos.isValid()) {
           listener.onTrackPosition(pos);
           return;
         }

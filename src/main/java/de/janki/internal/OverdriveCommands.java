@@ -3,6 +3,8 @@ package de.janki.internal;
 import java.util.Arrays;
 import java.util.function.Consumer;
 
+import de.janki.api.TrackPosition;
+
 /**
  * Byte-level protocol utilities for the Anki Overdrive BLE protocol.
  *
@@ -138,26 +140,25 @@ public final class OverdriveCommands {
   }
 
   /**
+  * Attempts to decode a track position message sent by the vehicle.
   * Track position frames (observed msg ids 0x27 and 0x29).
   * We currently decode these as:
-  * roadPieceId = payload[1]
-  * locationId  = payload[0]
-  * offset      = u16le(payload[10], payload[11])   (raw)
+  *   payload[0]  -> locationId (unsigned)
+  *   payload[1]  -> roadPieceId (unsigned)
+  *   payload[6]  -> offset (low byte, little-endian)
+  *   payload[7]  -> offset (high byte, little-endian)
   *
-  * NOTE: This is based on observed stable values in your tests.
   */
-  public static de.janki.api.TrackPosition tryDecodeTrackPosition(int msgId, byte[] payload) {
-    if ((msgId != 0x27 && msgId != 0x29) || payload == null || payload.length < 12) return null;
+public static TrackPosition tryDecodeTrackPosition(int msgId, byte[] p) {
+  if ((msgId != 0x27 && msgId != 0x29) || p == null || p.length < 8) return null;
 
-    int locationId = u8(payload[0]);
-    int roadPieceId = u8(payload[1]);
-    int offset = u16le(payload[10], payload[11]);
+  int locationId  = u8(p[0]);
+  int roadPieceId = u8(p[1]);
+  int offset      = u16le(p[6], p[7]);
 
-    // Some frames are "invalid marker" (0/0/65535). We filter them out.
-    if (roadPieceId == 0 && locationId == 0 && offset == 65535) return null;
-
-    return new de.janki.api.TrackPosition(roadPieceId, locationId, offset);
-  }
+  if (roadPieceId == 0 && locationId == 0 && (offset == 0xFFFF || offset == 0)) return null;
+  return new TrackPosition(roadPieceId, locationId, offset);
+}
 
   // Decodes a signed 16-bit integer from little-endian byte order.
   public static int i16le(byte lo, byte hi) {
@@ -231,4 +232,64 @@ public final class OverdriveCommands {
     };
   }
 
+  // Cancel an active lane change
+  // Frame: [0x01, 0x26]
+  public static byte[] cancelLaneChange() {
+    return new byte[] { 0x01, 0x26 };
+  }
+
+  /**
+ * Builds a ping request frame.
+ * Used to check if the vehicle is still responsive.
+ */
+  public static byte[] pingRequest() {
+    return new byte[] { 0x01, 0x16 };
+  }
+
+  // SET_LIGHTS (0x1D)
+  // Frame: [0x02, 0x1D, mask]
+  public static byte[] setLightsMask(int mask) {
+    return new byte[] {
+      0x02, (byte) 0x1D,
+      (byte) (mask & 0xFF)
+    };
+  }
+
+  // Light identifiers used in the SET_LIGHTS (0x1D) message.
+  // These constants define the bit positions for the individual light groups
+  // in the light_mask byte, as specified in protocol.h.
+  public static final int LIGHT_HEADLIGHTS  = 0;
+  public static final int LIGHT_BRAKELIGHTS = 1;
+  public static final int LIGHT_FRONTLIGHTS = 2;
+  public static final int LIGHT_ENGINE      = 3;
+
+  //Sets or clears a single bit in the given bit mask.
+  private static int setBit(int mask, int bit, boolean on) {
+    return on ? (mask | (1 << bit)) : (mask & ~(1 << bit));
+  }
+
+  /**
+   * builds the light_mask byte:
+   * - bits 0..3: valid flags
+   * - bits 4..7: values
+   */
+  public static int buildSimpleLightMask(boolean headlights, boolean brakelights, boolean frontlights, boolean engine) {
+
+    int m = 0;
+
+    // mark all four lights as "valid"
+    m = setBit(m, LIGHT_HEADLIGHTS,  true);
+    m = setBit(m, LIGHT_BRAKELIGHTS, true);
+    m = setBit(m, LIGHT_FRONTLIGHTS, true);
+    m = setBit(m, LIGHT_ENGINE,      true);
+
+    // set their values in bits 4..7
+    m = setBit(m, 4 + LIGHT_HEADLIGHTS,  headlights);
+    m = setBit(m, 4 + LIGHT_BRAKELIGHTS, brakelights);
+    m = setBit(m, 4 + LIGHT_FRONTLIGHTS, frontlights);
+    m = setBit(m, 4 + LIGHT_ENGINE,      engine);
+
+    return m & 0xFF;
+  }
+  
 }

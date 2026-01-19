@@ -62,9 +62,35 @@ public final class Auto extends Device {
 
   // Lane change: offset in mm (e.g. +50 = right, -50 = left)
   public void changeLane(float offsetMm) {
-    short speed = 400;
-    short accel = 2000;
+    short speed = 200;
+    short accel = 1000;
     BincOverdriveFfm.write(OverdriveCommands.changeLane(speed, accel, offsetMm));
+  }
+
+  /**
+ * Cancels an active lane change maneuver (msgId 0x26).
+ * Has effect only if sent while a lane change is still in progress.
+ */
+  public void cancelLaneChange() {
+    BincOverdriveFfm.write(OverdriveCommands.cancelLaneChange());
+  }
+
+  //Sends a ping request to check whether the vehicle is responsive
+  public void ping() {
+    BincOverdriveFfm.write(OverdriveCommands.pingRequest());
+  }
+
+/**
+ * Sets the vehicle lights using the simple SET_LIGHTS command (0x1D).
+ *
+ * This method controls the on/off state of the predefined light groups
+ * (headlights, brake lights, front lights, engine/underglow lights)
+ * by constructing and sending a light_mask as defined in protocol.h.
+ */
+  public void setSimpleLights(boolean headlights, boolean brakelights,
+                              boolean frontlights, boolean engine) {
+    int mask = OverdriveCommands.buildSimpleLightMask(headlights, brakelights, frontlights, engine);
+    BincOverdriveFfm.write(OverdriveCommands.setLightsMask(mask));
   }
 
 }

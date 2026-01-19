@@ -25,8 +25,8 @@ public final class CarControlTest {
     String mac = args[0];
 
     //Driving parameters
-    int speed = 400; //mm/s
-    int accel = 2000; //mm/s^2
+    int speed = 500; //mm/s
+    int accel = 1000; //mm/s^2
     long driveMs = 7000; //drive duration in milliseconds
 
     System.out.println("Target: " + mac);
@@ -55,8 +55,8 @@ public final class CarControlTest {
     
       //return the applied driving speed
       @Override 
-      public void onSpeedUpdate(float speed) {
-        System.out.println("Speed echo: " + speed);
+      public void onSpeedUpdate(float s) {
+        System.out.println("Speed echo: " + s);
       }
 
       @Override
@@ -67,35 +67,60 @@ public final class CarControlTest {
               + " locationId=" + pos.locationId()
               + " offset=" + pos.offset()
       );
+
+          if (pos.pieceType() == RoadPieceType.START) {
+      // beim Start: vorne an (sichtbar)
+      car.setSimpleLights(true, false, true, false);
     }
+    if (pos.pieceType() == RoadPieceType.FINISH) {
+      // beim Finish: alles kurz an
+      car.setSimpleLights(true, true, true, true);
+    }
+    }
+
+      @Override
+      public void onPingResponse() {
+        System.out.println("Ping response received (0x17) -> vehicle alive");
+      }
     });
 
     Thread.sleep(300); // give notifications time to start
       
+    System.out.println("Calibrate lane offset...");
+    car.calibrateLaneOffset();
+    Thread.sleep(300);
+
+    System.out.println("Send ping...");
+    car.ping();
+    Thread.sleep(300);
+
     System.out.println("-----Drive-----");
     //sends drive command to the car
     car.setSpeed(speed, accel);
-    Thread.sleep(1000);
-
-    System.out.println("Calibrate lane offset...");
-    car.calibrateLaneOffset();
-    Thread.sleep(150);
-
+    Thread.sleep(800);
 
     System.out.println("Lane change right...");
     car.changeLane(+50.0f);
     Thread.sleep(1500);
 
     System.out.println("Lane change left...");
-    car.changeLane(-50.0f);
+    car.changeLane(-20.0f);
     Thread.sleep(1500);
-    
-    Thread.sleep(driveMs);
+
+    System.out.println("Lane change right (start)...");
+    car.changeLane(+50.0f);
+
+    Thread.sleep(100);
+
+    System.out.println("Cancel lane change NOW...");
+    car.cancelLaneChange();
+
+    Thread.sleep(1200);
 
     System.out.println("Stop...");
     //stops the car by setting speed to zero
     car.stop(accel);
-    Thread.sleep(300);
+    Thread.sleep(900);
 
     System.out.println("Disconnect...");
     //disconnects from the car and stop telemtry
