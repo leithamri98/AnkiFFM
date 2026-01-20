@@ -93,4 +93,24 @@ public final class Auto extends Device {
     BincOverdriveFfm.write(OverdriveCommands.setLightsMask(mask));
   }
 
+    /** Requests a 180° U-turn immediately. Vehicle must be moving. */
+  public void turnAroundNow() {
+    BincOverdriveFfm.write(OverdriveCommands.turn180Immediate());
+  }
+
+  /** Requests a 180° U-turn at the next intersection while driving. */
+  public void turnAroundAtNextIntersection() {
+    BincOverdriveFfm.write(OverdriveCommands.turn180AtNextIntersection());
+  }
+
+  /** Requests the current battery level from the vehicle (0x1A). */
+  public void requestBatteryLevel() {
+    BincOverdriveFfm.write(OverdriveCommands.batteryLevelRequest());
+  }
+
+  /** Requests the vehicle firmware version (0x18). */
+  public void requestVersion() {
+    BincOverdriveFfm.write(OverdriveCommands.versionRequest());
+  }
+
 }

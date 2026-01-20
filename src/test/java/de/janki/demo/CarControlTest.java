@@ -82,9 +82,31 @@ public final class CarControlTest {
       public void onPingResponse() {
         System.out.println("Ping response received (0x17) -> vehicle alive");
       }
+
+      @Override
+      public void onBatteryLevel(int raw) {
+        System.out.println("Battery level (raw): " + raw);
+
+       // Heuristic: interpret as millivolts (not guaranteed by protocol)
+       System.out.printf("Battery (estimated): %.3f V%n", raw / 1000.0);
+
+      }
+
+      @Override
+      public void onVersion(int version) {
+        System.out.println("Vehicle firmware version: " + version  + " (0x" + Integer.toHexString(version).toUpperCase() + ")");
+      }
+
     });
 
     Thread.sleep(300); // give notifications time to start
+    System.out.println("Request battery level...");
+    car.requestBatteryLevel();
+    Thread.sleep(300);
+
+    System.out.println("Request vehicle version...");
+    car.requestVersion();
+    Thread.sleep(300);
       
     System.out.println("Calibrate lane offset...");
     car.calibrateLaneOffset();
@@ -98,6 +120,10 @@ public final class CarControlTest {
     //sends drive command to the car
     car.setSpeed(speed, accel);
     Thread.sleep(800);
+
+    System.out.println("Request Turn Now !...");
+    car.turnAroundNow();
+    Thread.sleep(5000); // give it time to reach an intersection
 
     System.out.println("Lane change right...");
     car.changeLane(+50.0f);

@@ -291,5 +291,69 @@ public static TrackPosition tryDecodeTrackPosition(int msgId, byte[] p) {
 
     return m & 0xFF;
   }
-  
+
+
+  // TURN (0x32)
+  // Frame: [0x03, 0x32, type, trigger]
+  // size counts (msgId + payload) = 1 + 2 = 3
+  public static final int TURN_NONE       = 0;
+  public static final int TURN_LEFT       = 1;
+  public static final int TURN_RIGHT      = 2;
+  public static final int TURN_UTURN      = 3;
+  public static final int TURN_UTURN_JUMP = 4;
+
+  public static final int TRIGGER_IMMEDIATE    = 0;
+  public static final int TRIGGER_INTERSECTION = 1;
+
+  // Generic turn message builder.
+  public static byte[] turn(int type, int trigger) {
+    return new byte[] {
+      0x03, (byte) 0x32,
+      (byte) (type & 0xFF),
+      (byte) (trigger & 0xFF)
+    };
+  }
+
+  /** 180° turn (U-turn). Triggered immediately. */
+  public static byte[] turn180Immediate() {
+    return turn(TURN_UTURN, TRIGGER_IMMEDIATE);
+  }
+
+  /** 180° turn (U-turn). Triggered at the next intersection. */
+  public static byte[] turn180AtNextIntersection() {
+    return turn(TURN_UTURN, TRIGGER_INTERSECTION);
+  }
+
+  // Battery level request (0x1A)
+  // Frame: [0x01, 0x1A]
+  public static byte[] batteryLevelRequest() {
+    return new byte[] { 0x01, (byte) 0x1A };
+  }
+ 
+    /**
+   * Battery level response:
+   * msgId = 0x1B, payload = uint16 battery_level (little-endian)
+   *
+   * Returns the raw battery value or null if the frame does not match.
+   */
+  public static Integer tryDecodeBatteryLevel(int msgId, byte[] payload) {
+    if (msgId != 0x1B || payload == null || payload.length < 2) return null;
+    return u16le(payload[0], payload[1]);
+  }
+
+  // Version request (0x18)
+  // Frame: [0x01, 0x18]
+  public static byte[] versionRequest() {
+    return new byte[] { 0x01, (byte) 0x18 };
+  }
+
+  /**
+   * Version response (0x19).
+   * Payload: uint16 version (little-endian).
+   */
+  public static Integer tryDecodeVersion(int msgId, byte[] payload) {
+    if (msgId != 0x19 || payload == null || payload.length < 2) return null;
+    return u16le(payload[0], payload[1]);
+  }
+
 }

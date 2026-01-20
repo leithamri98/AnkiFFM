@@ -18,4 +18,9 @@ public interface TelemetryListener {
   /** Called when a ping response (msgId 0x17) was received from the vehicle. */
   default void onPingResponse() {}
 
+  /** Called when a battery level response (0x1B) was received. Value is raw (uint16). */
+  default void onBatteryLevel(int rawBatteryLevel) {}
+
+  /** Called when a firmware version response (0x19) was received. */
+  default void onVersion(int version) {}
 }

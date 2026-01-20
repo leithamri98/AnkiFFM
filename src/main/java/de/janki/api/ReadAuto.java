@@ -37,6 +37,20 @@ public final class ReadAuto {
           return;
         }
 
+        //vehicle version request
+        Integer ver = OverdriveCommands.tryDecodeVersion(id, p);
+        if (ver != null) {
+          listener.onVersion(ver);
+          return;
+        }
+
+        // Battery level response (Vehicle -> Controller)
+        Integer batt = OverdriveCommands.tryDecodeBatteryLevel(id, p);
+        if (batt != null) {
+          listener.onBatteryLevel(batt);
+          return;
+        }
+
         //speed echo
         Integer speed = OverdriveCommands.tryDecodeSpeedEcho(id, p);
         if (speed != null) {
@@ -61,5 +75,6 @@ public final class ReadAuto {
       BincOverdriveFfm.stopReadNotifications();
       this.listener = null;
     }
+
 
   }
