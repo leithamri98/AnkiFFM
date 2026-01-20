@@ -1,6 +1,16 @@
 package de.janki.internal;
 
-//Loads the native libraries required for Bluetooth communication 
+import java.io.*;
+import java.nio.file.*;
+
+/**
+ * Loads the native libraries required for Bluetooth communication.
+ *
+ * This project bundles BluezInC inside the JAR/resources,
+ * so it can run out-of-the-box after a normal Maven build.
+ *
+ * System libraries (GLib/GIO) are loaded via the system linker.
+ */
 
 public final class NativeLibraries {
   private static volatile boolean loaded;
@@ -14,32 +24,52 @@ public final class NativeLibraries {
     synchronized (NativeLibraries.class) {
       if (loaded) return;
 
+      // bundled BluezInC (libBinc.so) from resources
+      loadFromResource("/native/linux-x86_64/libBinc.so", "libBinc.so");
+
+      // system libs (installed via Linux packages)
       try {
-        // BluezInC is installed here on my system
-        System.load("/usr/local/lib/libBinc.so");
 
         // GLib / GIO kommen aus Systempfaden
         System.loadLibrary("gio-2.0");
         System.loadLibrary("glib-2.0");
 
       } catch (UnsatisfiedLinkError e) {
-        String hint = """
-          Konnte native Libraries nicht laden.
-
-          Erwartet:
-            - /usr/local/lib/libBinc.so (BluezInC)
-            - libgio-2.0.so (GIO / DBus)
-            - libglib-2.0.so (GLib)
-
-          Prüfe:
-            ls -l /usr/local/lib/libBinc.so
-            ldconfig -p | grep -i gio-2.0
-            ldconfig -p | grep -i glib-2.0
-          """;
-        throw new IllegalStateException(hint + "\nOriginal: " + e.getMessage(), e);
+        throw new IllegalStateException("Missing system libraries gio-2.0 / glib-2.0. Please install BlueZ + GLib packages. Error: "
+                + e.getMessage(), e);
       }
 
       loaded = true;
+
     }
-}
+  }
+
+  /**
+   * Loads a native library that is bundled as a resource inside the project.
+   *
+   * The temporary file is marked for deletion when the JVM exits.
+   *
+   * @param resourcePath  path to the native library inside the resources folder
+   * @param fileName      name of the temporary native library file
+   */
+  private static void loadFromResource(String resourcePath, String fileName) {
+    try (InputStream in = NativeLibraries.class.getResourceAsStream(resourcePath)) {
+      if (in == null) {
+        throw new IllegalStateException("Native resource not found: " + resourcePath);
+      }
+      // Create a temporary file for the native library
+      Path tmp = Files.createTempFile("janki-", "-" + fileName);
+      tmp.toFile().deleteOnExit();
+
+      // Copy the library from the JAR/resources to the temporary file
+      Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+      
+      // Load the native library from the temporary file
+      System.load(tmp.toAbsolutePath().toString());
+      
+    } catch (Exception e) {
+      throw new IllegalStateException("Failed to load native library from " + resourcePath, e);
+    }
+  }
+
 }

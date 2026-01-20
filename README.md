@@ -3,17 +3,6 @@
 A simple Java library to use Bluetooth devices via the Java Foreign Function & Memory API (FFM).
 The library is evaluated using Anki Overdrive as an example device.
 
-## Getting Started
-
-The class "janki.api.Auto" is the public API for controlling an Anki Overdrive car .
-
-For simple testing without writing your own code, have a look at:
-
-    janki.test.DriveTest
-    janki.test.ScanTest
-
-These classes are small CLI programs used to demonstrate and evaluate the API.
-
 ## Project Goal
 
 The goal of this project is to compensate Java’s missing native Bluetooth API by using:
@@ -30,11 +19,11 @@ The API is designed in an object-oriented way and clearly separates:
 ## Project Structure
 
     janki-core/
-     ├─ janki.api        // public object-oriented API (Auto, Adapter, Device)
+     ├─ janki.api        // public object-oriented API (Auto, Adapter, Device, ...)
      ├─ janki.internal   // FFM + BluezInC bindings 
 
     janki-test/
-     └─ janki.test       // Test programs (ScanTest, DriveTest)
+     └─ janki.test       // Test programs 
 
 ## Prerequisites
 
@@ -55,20 +44,11 @@ The JVM must be started with:
 
 This project uses BluezInC, which depends on BlueZ and GLib.
 
-The following native libraries must be installed and available to the system linker:
+The following system libraries must be available on the system (usually installed via the package manager):
 
-- libBinc.so
-- libgio-2.0.so
-- libglib-2.0.so
+BlueZ
+GLib / GIO
 
-Check installation with:
-
-    ldconfig -p | grep -i binc
-    ldconfig -p | grep -i gio
-
-If required, update the linker cache:
-
-    sudo ldconfig
 
 ## Building the Project
 
