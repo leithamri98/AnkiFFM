@@ -12,19 +12,19 @@ public enum RoadPieceType {
   INTERSECTION,
   UNKNOWN;
 
+  /**
+   * Returns the RoadPieceType corresponding to the given road piece ID.
+   * 
+   * @param id the raw road piece ID reported by the vehicle
+   * @return the corresponding RoadPieceType or UNKNOWN if the ID is not recognized
+   */
   public static RoadPieceType fromRoadPieceId(int id) {
     return switch (id) {
       case 33 -> START;
       case 34 -> FINISH;
-
-      // common straights
       case 36, 39, 40, 48, 51 -> STRAIGHT;
-
-      // common corners
       case 17, 18, 20, 23, 24, 27 -> CORNER;
-
       case 10 -> INTERSECTION;
-
       default -> UNKNOWN;
     };
   }

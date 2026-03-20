@@ -1,6 +1,6 @@
 package de.janki.api;
 
-import de.janki.internal.BincScanFfm;
+import de.janki.internal.BluetoothScannerFfm;
 
 import java.util.HashSet;
 import java.util.Objects;
@@ -15,33 +15,55 @@ public final class Adapter {
 
   private final String name;
 
-  //constructor
+  /**
+   * Creates an adapter with the given internal name
+   * 
+   * @param name the internal name of the adapter
+   */
   Adapter(String name) { 
     this.name = name;
   }
 
-  //returns the adapter name 
+  /**
+   * Return the internal name of this adapter
+   * 
+   * @return the adapter name
+   */
   public String getName() {
     return name;
   }
 
-  // Returns the default adapter instance. (in tis project we are using system s defalut BlueZ adapter)
+  /**
+   * Returns the default system Bluetooth adapter.
+   * 
+   * @return the default adapter instance
+   */
   public static Adapter defaultAdapter() {
     return new Adapter("default");
   }
 
-  //creates a device handle for a known MAC address.
-  //this does not connect automatically.
+  /**
+   * Creates a device handle for a known Bluetooth MAC adress
+   * 
+   * @param macAddress the bluetooth MAC adress of the target device
+   * @return a Device instance for the given adress
+   * @throws NullPointerException if macAdress is null
+   */
   public Device getDevice(String macAddress) {
     Objects.requireNonNull(macAddress, "macAddress");
     return new Device(macAddress);
   }
 
-  // Scans for nearby devices for the given duration.
+  /**
+   * Scans for nearby devices for the given duration
+   * 
+   * @param durationMs the scan duration in milliseconds
+   * @param onDevice callback invoked for each newly discovred Device
+   */
   public void scan(long durationMs, Consumer<Device> onDevice) {
     Set<String> seenAddresses = new HashSet<>();
 
-    BincScanFfm.scan(durationMs, (address, name) -> {
+    BluetoothScannerFfm.scan(durationMs, (address, name) -> {
       if (address == null) return;
 
       //each device only one, no duplications

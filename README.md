@@ -1,7 +1,8 @@
 # JAnki-FFM
 
-A simple Java library to use Bluetooth devices via the Java Foreign Function & Memory API (FFM).
-The library is evaluated using Anki Overdrive as an example device.
+A Java library for Bluetooth Low Energy (BLE) communication under Linux,
+using the Java Foreign Function & Memory API (FFM).
+Evaluated using Anki Overdrive vehicles as a real-world BLE demonstration system.
 
 ## Project Goal
 
@@ -13,7 +14,7 @@ The goal of this project is to compensate Java’s missing native Bluetooth API 
 The API is designed in an object-oriented way and clearly separates:
 
 - public API
-- native bindings
+- Intrnal FFM/native bindings
 - test and evaluation code
 
 ## Project Structure
@@ -33,7 +34,7 @@ The API is designed in an object-oriented way and clearly separates:
 
 ### Java
 
-- Java LTS with Foreign Function & Memory API support
+- Java 23 or higher (FFM API stable since Java 22)
 - Tested with Java 25
 
 The JVM must be started with:
@@ -86,3 +87,10 @@ Example:
 
 This project was developed as part of a Bachelor’s thesis.
 Its purpose is to evaluate Java’s Foreign Function & Memory API for Bluetooth device integration.
+
+> *Verwendung von Bluetooth-Geräten mit Javas Foreign Function & Memory API*
+
+- **Author:** Leith Amri
+- **First examiner:** Prof. Dr. Bernd Müller
+- **Second examiner:** M. Sc. Falk Morgenstern
+- **Submission:** March 2026

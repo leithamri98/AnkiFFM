@@ -13,12 +13,15 @@ import java.nio.file.*;
  */
 
 public final class NativeLibraries {
+  
   private static volatile boolean loaded;
 
-  private NativeLibraries() {
-    
-  }
+  /** Private consctructor */
+  private NativeLibraries() {}
 
+  /**
+   * Loads the BluezInC native library and the required GLib system libraries.
+   */
   public static void loadBluezInc() {
     if (loaded) return;
     synchronized (NativeLibraries.class) {
@@ -30,7 +33,7 @@ public final class NativeLibraries {
       // system libs (installed via Linux packages)
       try {
 
-        // GLib / GIO kommen aus Systempfaden
+        // GLib / GIO are loaded from system paths
         System.loadLibrary("gio-2.0");
         System.loadLibrary("glib-2.0");
 
@@ -40,7 +43,6 @@ public final class NativeLibraries {
       }
 
       loaded = true;
-
     }
   }
 

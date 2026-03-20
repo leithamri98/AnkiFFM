@@ -1,7 +1,7 @@
 package de.janki.api;
 
-import de.janki.internal.BincOverdriveFfm;
-import de.janki.internal.OverdriveCommands;
+import de.janki.internal.OverdriveConnectionFfm;
+import de.janki.internal.OverdriveProtocol;
 
 /**
  * API for controlling an Anki Overdrive car.
@@ -9,6 +9,20 @@ import de.janki.internal.OverdriveCommands;
  */
 public final class Auto extends Device {
 
+  /**
+   * Knwon Anki Overdrive models.
+   */
+  public enum Model {
+    GROUNDSHOCK,
+    SKULL,
+    UNKNOWN
+  }
+ 
+  /**
+   * Creates an Anki Overdrive vehicle for the given Mac adress.
+   * 
+   * @param mac the bluetooth MAC adress of the vehicle
+   */
   public Auto(String mac) {
     super(mac);
 
@@ -21,96 +35,157 @@ public final class Auto extends Device {
     }
   }
 
-  public enum Model {
-  GROUNDSHOCK,
-  SKULL,
-  UNKNOWN
-}
-
   private Model model = Model.UNKNOWN;
 
+ /**
+  * Returns the detected vehicle model.
+   *
+   * @return the Model of this vehicle
+   */
   public Model getModel() {
     return model;
   }
 
-  //enables sdk mode on the car 
-  //called before sending drive commands
+  private final ReadAuto reader = new ReadAuto(this);
+
+  /**
+    * Returns the telemetry reader for this vehicle.
+    *
+    * @return the ReadAuto instance associated with this vehicle
+    */
+  public ReadAuto reader() { 
+    return reader; 
+  }
+
+  /** 
+   * Enables sdk mode on the car 
+   * called before sending drive commands
+   */
   public void enableSdkMode() {
-    BincOverdriveFfm.write(OverdriveCommands.sdkModeEnable());
+    OverdriveConnectionFfm.write(OverdriveProtocol.sdkModeEnable());
   }
 
-  //sets  the driving speed and acceleration of the car (in millimeteres per second mm/s)
+  /**
+   * Sets the driving speed and acceleration of the vehicle.
+   * 
+   * @param speedMmPerSec target speed in millimetres per second (mm/s)
+   * @param accelMmPerSec2 acceleration in millimetres per second squard (mm/s²)
+   */
   public void setSpeed(int speedMmPerSec, int accelMmPerSec2) {
-    BincOverdriveFfm.write(OverdriveCommands.setSpeed(speedMmPerSec, accelMmPerSec2));
+    OverdriveConnectionFfm.write(OverdriveProtocol.setSpeed(speedMmPerSec, accelMmPerSec2));
   }
 
-  //stops the car 
+  /**
+   * Stops the vehicle using the specified deceleration.
+   * 
+   * @param accelMmPerSec2 deceleration in mm/s² used to bring the vehicle to a stop
+   */
   public void stop(int accelMmPerSec2) {
     setSpeed(0, accelMmPerSec2);
   }
 
-
-  private final ReadAuto reader = new ReadAuto(this);
-    public ReadAuto reader() { 
-      return reader; 
-    }
-
-  // Call once after SDK mode, before first lane change
-  public void calibrateLaneOffset() {
-    BincOverdriveFfm.write(OverdriveCommands.setOffsetFromRoadCenter(0.0f));
-  }
-
-  // Lane change: offset in mm (e.g. +50 = right, -50 = left)
-  public void changeLane(float offsetMm) {
-    short speed = 200;
-    short accel = 1000;
-    BincOverdriveFfm.write(OverdriveCommands.changeLane(speed, accel, offsetMm));
+  /**
+    * Calibrates the lane offset by setting the road center offset to zero.
+    *
+    * <p>Must be called once after enabling SDK mode and before
+    * performing any lane changes.</p>
+    */  
+   public void calibrateLaneOffset() {
+    OverdriveConnectionFfm.write(OverdriveProtocol.setOffsetFromRoadCenter(0.0f));
   }
 
   /**
- * Cancels an active lane change maneuver (msgId 0x26).
- * Has effect only if sent while a lane change is still in progress.
- */
+   * Initiates a lane change by applying the given offset from the road center.
+   * 
+   * @param offsetMm lateral offset in millimetres (positive= right, negative= left)
+   */
+  public void changeLane(float offsetMm) {
+    short speed = 200;
+    short accel = 1000;
+    OverdriveConnectionFfm.write(OverdriveProtocol.changeLane(speed, accel, offsetMm));
+  }
+
+  /**
+  * Cancels an active lane change maneuver (msgId 0x26).
+  * Has effect only if sent while a lane change is still in progress.
+  */
   public void cancelLaneChange() {
-    BincOverdriveFfm.write(OverdriveCommands.cancelLaneChange());
+    OverdriveConnectionFfm.write(OverdriveProtocol.cancelLaneChange());
   }
 
-  //Sends a ping request to check whether the vehicle is responsive
+  /**
+   * Sends a ping request to check whether the vehicle is responsive
+   */
   public void ping() {
-    BincOverdriveFfm.write(OverdriveCommands.pingRequest());
+    OverdriveConnectionFfm.write(OverdriveProtocol.pingRequest());
   }
 
-/**
- * Sets the vehicle lights using the simple SET_LIGHTS command (0x1D).
- *
- * This method controls the on/off state of the predefined light groups
- * (headlights, brake lights, front lights, engine/underglow lights)
- * by constructing and sending a light_mask as defined in protocol.h.
- */
+  /**
+   * Sets the vehicle lights using the simple SET_LIGHTS command (0x1D).
+   *
+   * @param headlights true to turn on headlights
+   * @param brakelights true to turn on brake lights
+   * @param frontlights true to turn on front lights
+   * @param engine true to turn on engine/underglow lights
+   */
   public void setSimpleLights(boolean headlights, boolean brakelights,
                               boolean frontlights, boolean engine) {
-    int mask = OverdriveCommands.buildSimpleLightMask(headlights, brakelights, frontlights, engine);
-    BincOverdriveFfm.write(OverdriveCommands.setLightsMask(mask));
+    int mask = OverdriveProtocol.buildSimpleLightMask(headlights, brakelights, frontlights, engine);
+    OverdriveConnectionFfm.write(OverdriveProtocol.setLightsMask(mask));
   }
 
-    /** Requests a 180° U-turn immediately. Vehicle must be moving. */
+  /** 
+   * Requests a 180° U-turn immediately. Vehicle must be moving. 
+   */
   public void turnAroundNow() {
-    BincOverdriveFfm.write(OverdriveCommands.turn180Immediate());
+    OverdriveConnectionFfm.write(OverdriveProtocol.turn180Immediate());
   }
 
-  /** Requests a 180° U-turn at the next intersection while driving. */
+  /** 
+   * Requests a 180° U-turn at the next intersection while driving. 
+   */
   public void turnAroundAtNextIntersection() {
-    BincOverdriveFfm.write(OverdriveCommands.turn180AtNextIntersection());
+    OverdriveConnectionFfm.write(OverdriveProtocol.turn180AtNextIntersection());
   }
 
-  /** Requests the current battery level from the vehicle (0x1A). */
+  /** 
+   * Requests the current battery level from the vehicle. 
+   */
   public void requestBatteryLevel() {
-    BincOverdriveFfm.write(OverdriveCommands.batteryLevelRequest());
+    OverdriveConnectionFfm.write(OverdriveProtocol.batteryLevelRequest());
   }
 
-  /** Requests the vehicle firmware version (0x18). */
+  /** 
+   * Requests the vehicle firmware version.
+   */
   public void requestVersion() {
-    BincOverdriveFfm.write(OverdriveCommands.versionRequest());
+    OverdriveConnectionFfm.write(OverdriveProtocol.versionRequest());
+  }
+
+  /**
+   * Sets vehicle comfiguration parameters.
+   * 
+   * @param superCodeParseMask supercode parse mask.
+   * @param trackMaterial track surface material.
+   */
+  public void setConfigParams(int superCodeParseMask, int trackMaterial) {
+    OverdriveConnectionFfm.write(
+        OverdriveProtocol.setConfigParams(superCodeParseMask, trackMaterial));
+  }
+
+  /**
+   * Sets a lights pattern on the vehicle using RGB channels with visual effects
+   * @param configs
+   */
+  public void setLightsPattern(LightConfig[] configs) {
+    OverdriveConnectionFfm.write(OverdriveProtocol.lightsPattern(configs));
+  }
+
+  /**
+   * Sends a disconnect request to the vehicle
+   */
+  public void sendDisconnect() {
+    OverdriveConnectionFfm.write(OverdriveProtocol.disconnect());
   }
 
 }

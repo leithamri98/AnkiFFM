@@ -2,15 +2,17 @@ package de.janki.demo;
 
 import de.janki.api.Auto;
 import de.janki.api.BluetoothNative;
+import de.janki.api.LightConfig;
 import de.janki.api.TelemetryListener;
 import de.janki.api.RoadPieceType;
 import de.janki.api.TrackPosition;
+import de.janki.internal.OverdriveProtocol;
 
 /**
  * test program used to evaluate the API.
  *
  * This class demonstrates how the public API can be used to
- * connect to a vehicle, control its speed and recieve data from car (speed,Battery,posotion...) 
+ * connect to a vehicle, control its speed and receive data from car (speed,Battery,position...) 
  */
 
 public final class CarControlTest {
@@ -27,11 +29,10 @@ public final class CarControlTest {
     //Driving parameters
     int speed = 500; //mm/s
     int accel = 1000; //mm/s^2
-    long driveMs = 7000; //drive duration in milliseconds
 
     System.out.println("Target: " + mac);
 
-    //intiliazes bluetooth-BlueZ infrastructure
+    //initializes bluetooth-BlueZ infrastructure
     BluetoothNative.init();
 
     //creates API object representing the car 
@@ -46,6 +47,21 @@ public final class CarControlTest {
     car.enableSdkMode();
     Thread.sleep(150);
 
+    // configure track material and supercode parsing
+    car.setConfigParams(OverdriveProtocol.SUPERCODE_NONE, OverdriveProtocol.TRACK_MATERIAL_PLASTIC);
+    Thread.sleep(150);
+
+    System.out.println("Set lights pattern...");
+    car.setLightsPattern(new LightConfig[] {
+    new LightConfig(LightConfig.CHANNEL_RED,
+                    LightConfig.EFFECT_THROB,
+                    0, 14, 60),
+    new LightConfig(LightConfig.CHANNEL_BLUE,
+                    LightConfig.EFFECT_FLASH,
+                    0, 14, 30)
+    });
+    Thread.sleep(300);
+    
     System.out.println("Start telemetry...");
 
     System.out.println("Car Model: " + car.getModel());
@@ -59,6 +75,7 @@ public final class CarControlTest {
         System.out.println("Speed echo: " + s);
       }
 
+      
       @Override
       public void onTrackPosition(TrackPosition pos) {
       System.out.println(
@@ -68,7 +85,7 @@ public final class CarControlTest {
               + " offset=" + pos.offset()
       );
 
-          if (pos.pieceType() == RoadPieceType.START) {
+   /**  if (pos.pieceType() == RoadPieceType.START) {
       // beim Start: vorne an (sichtbar)
       car.setSimpleLights(true, false, true, false);
     }
@@ -76,7 +93,12 @@ public final class CarControlTest {
       // beim Finish: alles kurz an
       car.setSimpleLights(true, true, true, true);
     }
-    }
+*/    }
+
+      @Override
+      public void onVehicleDelocalized() {
+        System.out.println("WARNING: Vehicle delocalized - lost track position!");
+      }
 
       @Override
       public void onPingResponse() {
@@ -90,6 +112,11 @@ public final class CarControlTest {
        // Heuristic: interpret as millivolts (not guaranteed by protocol)
        System.out.printf("Battery (estimated): %.3f V%n", raw / 1000.0);
 
+      }
+
+      @Override
+      public void onOffsetUpdate(float offsetMm) {
+        System.out.printf("Offset update: %.2f mm%n", offsetMm);
       }
 
       @Override
@@ -123,15 +150,15 @@ public final class CarControlTest {
 
     System.out.println("Request Turn Now !...");
     car.turnAroundNow();
-    Thread.sleep(5000); // give it time to reach an intersection
+    Thread.sleep(5000); 
 
     System.out.println("Lane change right...");
     car.changeLane(+50.0f);
-    Thread.sleep(1500);
+    Thread.sleep(2000); // wait for lane change + offset update confirmation
 
     System.out.println("Lane change left...");
     car.changeLane(-20.0f);
-    Thread.sleep(1500);
+    Thread.sleep(2000); // wait for lane change + offset update confirmation
 
     System.out.println("Lane change right (start)...");
     car.changeLane(+50.0f);
@@ -149,8 +176,11 @@ public final class CarControlTest {
     Thread.sleep(900);
 
     System.out.println("Disconnect...");
-    //disconnects from the car and stop telemtry
-    car.disconnect();
+    // send disconnect request to the vehicle before closing BLE connection
+    car.sendDisconnect(); 
+    Thread.sleep(200); 
+    // Close the BLE connection and stop telemetry
+    car.disconnect(); 
 
     System.out.println("-----Done-----");
   }

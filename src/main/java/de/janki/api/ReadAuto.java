@@ -1,33 +1,45 @@
 package de.janki.api;
 
-import de.janki.internal.BincOverdriveFfm;
-import de.janki.internal.OverdriveCommands;
+import de.janki.internal.OverdriveConnectionFfm;
+import de.janki.internal.OverdriveProtocol;
 
 /**
  * Reads telemetry from an Anki Overdrive vehicle via BLE notifications.
  */
 public final class ReadAuto {
 
-  //registered telemetry Listener 
+  /** registered telemetry Listener. */ 
   private TelemetryListener listener;
 
-  private final Auto auto;  // optional: default no-op
+  /** The vehicle this reader is associated with. */
+  private final Auto auto;
 
+  /**
+   * Creates a telemetry reader for the given vehicle.
+   *
+   * @param auto the Auto instance this reader belongs to
+   */
   ReadAuto(Auto auto) {
     this.auto = auto;
   }
 
-  //recieves telemetry data from Vehicle 
+  /**
+   * Registeres a TelemtryListener and starts receiving 
+   * BLE notofication frames from the vehicle
+   * 
+   * @param listener the telemtry listener to register
+   */
+  // Receives telemetry data from Vehicle 
   public void onTelemetry(TelemetryListener listener) {
     this.listener = listener;
     if (listener == null) return;
 
-    //reset parser before precessing new notifications
-    OverdriveCommands.resetParser();
+    // Reset parser before processing new notifications
+    OverdriveProtocol.resetParser();
 
-    //Start recieving Read characteristic notifications
-    BincOverdriveFfm.startReadNotifications(bytes -> {
-      OverdriveCommands.feedNotify(bytes, msg -> {
+    //Start receiving Read characteristic notifications
+    OverdriveConnectionFfm.startReadNotifications(bytes -> {
+      OverdriveProtocol.feedNotify(bytes, msg -> {
         int id = msg.msgId();
         byte[] p = msg.payload();
 
@@ -37,42 +49,56 @@ public final class ReadAuto {
           return;
         }
 
-        //vehicle version request
-        Integer ver = OverdriveCommands.tryDecodeVersion(id, p);
+        // Vehicle version request
+        Integer ver = OverdriveProtocol.tryDecodeVersion(id, p);
         if (ver != null) {
           listener.onVersion(ver);
           return;
         }
 
         // Battery level response (Vehicle -> Controller)
-        Integer batt = OverdriveCommands.tryDecodeBatteryLevel(id, p);
+        Integer batt = OverdriveProtocol.tryDecodeBatteryLevel(id, p);
         if (batt != null) {
           listener.onBatteryLevel(batt);
           return;
         }
 
-        //speed echo
-        Integer speed = OverdriveCommands.tryDecodeSpeedEcho(id, p);
+        // Speed echo
+        Integer speed = OverdriveProtocol.tryDecodeSpeedEcho(id, p);
         if (speed != null) {
           listener.onSpeedUpdate(speed);
           return;
         }
 
-        //track position
-        TrackPosition pos = OverdriveCommands.tryDecodeTrackPosition(id, p);
+        // Track position
+        TrackPosition pos = OverdriveProtocol.tryDecodeTrackPosition(id, p);
         if (pos != null && pos.isValid()) {
           listener.onTrackPosition(pos);
           return;
         }
 
+        //Vehicle delocalized
+        if (OverdriveProtocol.isVehicleDelocalized(id)) {
+          listener.onVehicleDelocalized();
+          return;
+        }
+
+        // Offset from road center update
+        Float offset = OverdriveProtocol.tryDecodeOffsetUpdate(id, p);
+        if (offset != null) {
+          listener.onOffsetUpdate(offset);
+          return;
+        }
+
       });
     });
-    
     }
 
-  //stops telemtry reception
+    /** 
+     * Stops telemetry reception and unregsters the current listener. 
+     */
     public void stop() {
-      BincOverdriveFfm.stopReadNotifications();
+      OverdriveConnectionFfm.stopReadNotifications();
       this.listener = null;
     }
 

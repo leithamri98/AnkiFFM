@@ -1,7 +1,5 @@
 package de.janki.api;
 
-import java.util.Set;
-
 /**
  * Parsed track position information sent by the vehicle.
  *
@@ -11,12 +9,21 @@ import java.util.Set;
  */
 public record TrackPosition(int roadPieceId, int locationId, int offset) {
 
+  /**
+   * Returns true if this position frame contains valid data.
+   * 
+   * @return true if the frame is valid and can be used
+   */
   public boolean isValid() {
-    // observed invalid/empty frames
-    return !((roadPieceId == 0 && locationId == 0 && offset == 0xFFFF)
-          || (roadPieceId == 0 && locationId == 0 && offset == 0));
+    // Ungültig wenn roadPieceId und locationId beide 0 sind
+    return !(roadPieceId == 0 && locationId == 0);
   }
   
+  /**
+   * Return the high-level classification o the current track piece.
+   * 
+   * @return the RoadPieceType correspnding to roadPieceId()
+   */
   public RoadPieceType pieceType() {
     return RoadPieceType.fromRoadPieceId(roadPieceId);
   }

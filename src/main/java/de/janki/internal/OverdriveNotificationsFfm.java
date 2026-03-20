@@ -22,7 +22,7 @@ import static java.lang.foreign.ValueLayout.*;
  * Callback signature (BluezInC README):
  *   void on_notify(Device *device, Characteristic *characteristic, GByteArray *byteArray)
  */
-public final class BincReadFfm {
+public final class OverdriveNotificationsFfm {
 
   private static final String ANKI_SERVICE_UUID = "be15beef-6186-407e-8381-0bd89c4d8df4";
   private static final String ANKI_READ_UUID    = "be15bee0-6186-407e-8381-0bd89c4d8df4";
@@ -44,9 +44,12 @@ public final class BincReadFfm {
           MemoryLayout.paddingLayout(4)
       );
 
+  /**
+   * Initializes all required native downcall handles. 
+   */    
   private static void initDowncallsIfNeeded() {
     if (initialized) return;
-    synchronized (BincReadFfm.class) {
+    synchronized (OverdriveNotificationsFfm.class) {
       if (initialized) return;
 
       // BluezInC: set notify callback
@@ -71,7 +74,7 @@ public final class BincReadFfm {
     }
   }
 
-  private BincReadFfm() {}
+  private OverdriveNotificationsFfm() {}
 
   // ---------- callback plumbing ----------
   private static final class State {
@@ -80,8 +83,12 @@ public final class BincReadFfm {
   }
 
   /**
-   * BluezInC notify callback:
-   *   void on_notify(Device*, Characteristic*, GByteArray*)
+   * Called from native code (BluezInC) via FFM upcall stub when a
+   * BLE notification arrives on the Anki READ characteristic.
+   * 
+   * @param device a native pointer to the connected BLE device
+   * @param characteristic a native pointer to the notifying characteristic
+   * @param gByteArrayPtr  a native pointer to the  GByteArray containing the notification payload
    */
    static void onNotify(MemorySegment device, MemorySegment characteristic, MemorySegment gByteArrayPtr) {
     Consumer<byte[]> cb = State.onNotify;
@@ -110,30 +117,28 @@ public final class BincReadFfm {
   /**
    * Start notifications on Anki READ characteristic.
    *
-   * REQUIREMENTS:
-   * - device must already be connected and services resolved
-   * - GLib main loop must be running (you already do this in BincOverdriveFfm)
+   * @param device   connected Bluetooth device
+   * @param onNotify callback for incoming notification payloads
    */
-  public static synchronized void startAnkiReadNotifications(
-      MemorySegment device,
-      Consumer<byte[]> onNotify
-  ) {
+  public static synchronized void startAnkiReadNotifications( MemorySegment device, Consumer<byte[]> onNotify) {
+    // Ensure a valid device handle is provided
     if (device == MemorySegment.NULL) {
       throw new IllegalStateException("device is NULL");
     }
 
+    // Load native BluezInC library and initialize downcalls
     NativeLibraries.loadBluezInc();
     initDowncallsIfNeeded();
 
-    // we allocate callback stub in its own arena, so it stays valid
-    // until stopNotifications() closes it.
-    stopNotifications(); // avoid duplicate stubs/leaks
+    // Remove any existing notification callback before registering a new one
+    stopNotifications(); 
 
+    // Store application callback and create arena for native stub
     State.onNotify = onNotify;
     State.arena = Arena.ofShared();
 
     try {
-      // 1) create upcall stub
+      // Define native callback signature 
       FunctionDescriptor notifyDesc = FunctionDescriptor.ofVoid(
           ADDRESS, // Device*
           ADDRESS, // Characteristic*
@@ -142,7 +147,7 @@ public final class BincReadFfm {
 
       MemorySegment notifyStub = LINKER.upcallStub(
          BluezInCFfm.mh(
-    BincReadFfm.class,
+    OverdriveNotificationsFfm.class,
     "onNotify",
           MethodType.methodType(void.class, MemorySegment.class, MemorySegment.class, MemorySegment.class)
           ),
@@ -150,13 +155,15 @@ public final class BincReadFfm {
           State.arena
       );
 
-      // 2) register callback with device
+      // Create upcall stub so native code can call the Java callback
       MH_DEVICE_SET_NOTIFY_CHAR_CB.invokeExact(device, notifyStub);
 
-      // 3) get READ characteristic and start notify
+      // Convert UUID strings to native C strings
       MemorySegment svc = BluezInCFfm.cString(State.arena, ANKI_SERVICE_UUID);
       MemorySegment chr = BluezInCFfm.cString(State.arena, ANKI_READ_UUID);
 
+
+      // Resolve the READ characteristic from the device
       MemorySegment characteristic = (MemorySegment) MH_DEVICE_GET_CHARACTERISTIC.invokeExact(device, svc, chr);
       if (characteristic == MemorySegment.NULL) {
         throw new IllegalStateException("READ characteristic not found (UUID be15bee0...)");
@@ -165,18 +172,26 @@ public final class BincReadFfm {
       MH_CHARACTERISTIC_START_NOTIFY.invokeExact(characteristic);
 
     } catch (Throwable t) {
+
+      // Clean up notification resources on failure
       stopNotifications();
       throw new RuntimeException("start notifications failed", t);
     }
   }
 
+  /**
+   * Stops active BLE notifications and releases all associated native ressources.
+   */
   public static synchronized void stopNotifications() {
     try {
+      
+      // Close arena to invalidate native callback stub
       if (State.arena != null) {
         State.arena.close(); // invalidates stub
       }
     } catch (Throwable ignored) {}
 
+    // Clear notification state
     State.arena = null;
     State.onNotify = null;
   }

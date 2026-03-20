@@ -23,4 +23,16 @@ public interface TelemetryListener {
 
   /** Called when a firmware version response (0x19) was received. */
   default void onVersion(int version) {}
+
+  /** Called when the vehicle has lost track of its position */
+  default void onVehicleDelocalized() {}
+
+  /**
+   * Called when the vehicle reports its current lateral offset
+   * 
+   * @param offsetMm the current offset from road center in millimetres
+   */
+  default void onOffsetUpdate(float offsetMm) {}
+
 }
+

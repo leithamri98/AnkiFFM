@@ -10,31 +10,20 @@ import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
 import java.lang.invoke.MethodType;
 
-
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
 /**
- * Shared FFM helpers for BluezInC-based access .
- *
- * This class centralizes common low-level functionality required by
- * all BluezInC-based FFM bindings, such as:
- * - native symbol lookup
- * - creation of downcall method handles
- * - lookup of Java callback methods for upcalls
- * - creation of native UTF-8 C strings
+ * Shared FFM helpers for BluezInC FFM bindings 
+ * Provides utilities for native symbol lookup, downcalls, upcalls, and C strings.
  */
 final class BluezInCFfm {
 
+  static final Linker LINKER = Linker.nativeLinker();               // Native linker used to create downcall and upcall method handles.
+  static final SymbolLookup LOOKUP = SymbolLookup.loaderLookup();   // Symbol lookup for resolving native symbols provided by BluezInC.
+  static final int G_BUS_TYPE_SYSTEM = 1;                           // Constant identifying the system D-Bus, used by BluezInC.
 
-  static final Linker LINKER = Linker.nativeLinker();                  //Native linker used to create downcall and upcall method handles.
-  
-  static final SymbolLookup LOOKUP = SymbolLookup.loaderLookup();      //Symbol lookup for resolving native symbols provided by BluezInC.
-
-  static final int G_BUS_TYPE_SYSTEM = 1;                             //Constant identifying the system D-Bus, used by BluezInC.
-
-  private BluezInCFfm() {
-
-  }
+  /** Private constructor */
+  private BluezInCFfm() {}
 
   /**
    * Creates a downcall method handle for a given native symbol.
@@ -45,8 +34,12 @@ final class BluezInCFfm {
    * @throws IllegalStateException if the native symbol cannot be resolved
    */
   static MethodHandle downcall(String symbol, FunctionDescriptor fd) {
+
+    // Provides utilities for native symbol lookup, downcalls, upcalls, and C strings.
     MemorySegment addr = LOOKUP.find(symbol).orElseThrow(() ->
         new IllegalStateException("Native symbol not found: " + symbol));
+    
+    // Create a Java MethodHandle bound to the native function
     return LINKER.downcallHandle(addr, fd);
   }
 
@@ -63,6 +56,7 @@ final class BluezInCFfm {
    */
   static MethodHandle mh(Class<?> owner, String name, MethodType mt) {
   try {
+     // Find the static Java method used as a callback
     return MethodHandles.lookup().findStatic(owner, name, mt);
   } catch (NoSuchMethodException | IllegalAccessException e) {
     throw new RuntimeException("Cannot lookup " + owner.getName() + "." + name, e);
@@ -70,22 +64,14 @@ final class BluezInCFfm {
 }
 
  /**
-   * Allocates a native null-terminated UTF-8 string.
-   *
-   * The returned memory segment is owned by the provided arena and
-   * remains valid as long as the arena is alive.
+   * Convert a Java String to a native null-terminated UTF-8 C string.
    *
    * @param arena memory arena used for allocation
    * @param s     Java string to convert
    * @return native memory segment containing the C string
    */
 static MemorySegment cString(Arena arena, String s) {
-  byte[] utf8 = (s + "\0").getBytes(StandardCharsets.UTF_8);
-  MemorySegment mem = arena.allocate(utf8.length, 1);
-  for (int i = 0; i < utf8.length; i++) {
-    mem.set(JAVA_BYTE, i, utf8[i]);
-  }
-  return mem;
+  return arena.allocateFrom(s);
 }
 
 }
