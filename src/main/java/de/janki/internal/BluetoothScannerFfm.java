@@ -88,33 +88,6 @@ public final class BluetoothScannerFfm {
     }
   }
 
-  /**
-   * Converts a native null-terminated UTF-8 C string to a Java String.
-   * 
-   * @param cStringPtr the native pointer to the C string
-   * @return the Java string, or null if the pointer is NULL
-   */
-  private static String readCStringUtf8(MemorySegment cStringPtr) {
-    
-    // Return null if the native pointer is NULL
-    if (cStringPtr == MemorySegment.NULL) return null;
-
-    // Create a view to avoid reading arbitrary memory
-    MemorySegment view = cStringPtr.reinterpret(4096);
-    ByteArrayOutputStream bytes = new ByteArrayOutputStream(64);
-
-    // Read bytes until '\0' or the safety limit is reached
-    for (long i = 0; i < 4096; i++) {
-      
-      // Stop at null terminator (end of C string)
-      byte b = view.get(ValueLayout.JAVA_BYTE, i);
-      if (b == 0) break;
-      bytes.write(b);
-    }
-    // Convert collected UTF-8 bytes to a Java String
-    return bytes.toString(StandardCharsets.UTF_8);
-  }
-
 /**
    * Listener invoked for each discovered BLE device.
    * Address is always expected; name may be null if not available.
@@ -198,8 +171,8 @@ public final class BluetoothScannerFfm {
         MemorySegment addrPtr = (MemorySegment) MH_DEVICE_GET_ADDRESS.invokeExact(devicePtr);
         MemorySegment namePtr = (MemorySegment) MH_DEVICE_GET_NAME.invokeExact(devicePtr);
 
-        String address = readCStringUtf8(addrPtr);
-        String name = readCStringUtf8(namePtr);
+        String address = BluezInCFfm.readCStringUtf8(addrPtr);
+        String name = BluezInCFfm.readCStringUtf8(namePtr);
 
         l.onDeviceFound(address, name);
 

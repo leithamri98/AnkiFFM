@@ -10,7 +10,7 @@ import de.janki.internal.OverdriveProtocol;
 public final class Auto extends Device {
 
   /**
-   * Knwon Anki Overdrive models.
+   * Known Anki Overdrive models.
    */
   public enum Model {
     GROUNDSHOCK,
@@ -19,9 +19,9 @@ public final class Auto extends Device {
   }
  
   /**
-   * Creates an Anki Overdrive vehicle for the given Mac adress.
+   * Creates an Anki Overdrive vehicle for the given Mac address.
    * 
-   * @param mac the bluetooth MAC adress of the vehicle
+   * @param mac the bluetooth MAC address of the vehicle
    */
   public Auto(String mac) {
     super(mac);
@@ -69,7 +69,7 @@ public final class Auto extends Device {
    * Sets the driving speed and acceleration of the vehicle.
    * 
    * @param speedMmPerSec target speed in millimetres per second (mm/s)
-   * @param accelMmPerSec2 acceleration in millimetres per second squard (mm/s²)
+   * @param accelMmPerSec2 acceleration in millimetres per second squarded (mm/s²)
    */
   public void setSpeed(int speedMmPerSec, int accelMmPerSec2) {
     OverdriveConnectionFfm.write(OverdriveProtocol.setSpeed(speedMmPerSec, accelMmPerSec2));
@@ -163,7 +163,7 @@ public final class Auto extends Device {
   }
 
   /**
-   * Sets vehicle comfiguration parameters.
+   * Sets vehicle configuration parameters.
    * 
    * @param superCodeParseMask supercode parse mask.
    * @param trackMaterial track surface material.

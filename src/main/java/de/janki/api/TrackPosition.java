@@ -7,7 +7,7 @@ package de.janki.api;
  * locationId: internal location marker from the vehicle (varies; can be used for lane/slot heuristics)
  * offset: position offset on the current piece (unit depends on firmware; useful relatively)
  */
-public record TrackPosition(int roadPieceId, int locationId, int offset) {
+public record TrackPosition(int roadPieceId, int locationId, float offset) {
 
   /**
    * Returns true if this position frame contains valid data.
@@ -15,14 +15,14 @@ public record TrackPosition(int roadPieceId, int locationId, int offset) {
    * @return true if the frame is valid and can be used
    */
   public boolean isValid() {
-    // Ungültig wenn roadPieceId und locationId beide 0 sind
+    // Invalid if roadPieceId and locationId are both 0
     return !(roadPieceId == 0 && locationId == 0);
   }
   
   /**
-   * Return the high-level classification o the current track piece.
+   * Return the high-level classification of the current track piece.
    * 
-   * @return the RoadPieceType correspnding to roadPieceId()
+   * @return the RoadPieceType corresponding to roadPieceId()
    */
   public RoadPieceType pieceType() {
     return RoadPieceType.fromRoadPieceId(roadPieceId);

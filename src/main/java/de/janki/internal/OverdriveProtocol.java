@@ -27,7 +27,7 @@ public final class OverdriveProtocol {
   //--------------------------------------------------------------
 
   /**
-   * builds the command enabling SDK mode on the vehicle.
+   * Builds the command enabling SDK mode on the vehicle.
    * SDK mode must be enabled before drive commands are accepted.
    * [0x03, 0x90, 0x01, 0x01]
    * 
@@ -152,7 +152,7 @@ public final class OverdriveProtocol {
  * and may change in future firmware versions.</p>
  *
  * @param superCodeParseMask mask specifying which supercodes to parse.
- * @param trackMaterial      the track surface material.
+ * @param trackMaterial the track surface material.
  * @return the encoded command frame as a byte array
  */
   public static byte[] setConfigParams(int superCodeParseMask, int trackMaterial) {
@@ -169,7 +169,7 @@ public final class OverdriveProtocol {
    * closing the BLE connection from the central side.
    * Frame: [0x01, 0x0D]
    * 
-   * @return the encodes disconnect frame as a byte array
+   * @return the encoded disconnect frame as a byte array
    */
   public static byte[] disconnect() {
       return new byte[] { 0x01, 0x0D };
@@ -212,7 +212,7 @@ public final class OverdriveProtocol {
     return frame;
   }
 
-    // SET_LIGHTS (0x1D)
+  // SET_LIGHTS (0x1D)
   // Frame: [0x02, 0x1D, mask]
   public static byte[] setLightsMask(int mask) {
     return new byte[] {
@@ -322,7 +322,7 @@ public final class OverdriveProtocol {
   * msgId 0x36, payload length >= 4, first two bytes = speed (u16le).
   * @param msgId   the message ID to check
   * @param payload the payload bytes
-  * @return the confirmed speed in mm/s, or null if the message does not match the payload is too short
+  * @return the confirmed speed in mm/s, or null if the message does not match or the payload is too short
   */
   public static Integer tryDecodeSpeedEcho(int msgId, byte[] payload) {
     if (msgId != 0x36 || payload == null || payload.length < 2) return null;
@@ -343,19 +343,25 @@ public final class OverdriveProtocol {
   * @return a decoded TrackPosition, or null if the message does not match or the payload is too short
   */
 public static TrackPosition tryDecodeTrackPosition(int msgId, byte[] p) {
+  
   if ((msgId != 0x27 && msgId != 0x29) || p == null || p.length < 8) return null;
 
   int locationId  = u8(p[0]);
   int roadPieceId = u8(p[1]);
-  int offset      = u16le(p[6], p[7]);
+  float offset = Float.intBitsToFloat(
+    (u8(p[2]))        |
+    (u8(p[3]) << 8)   |
+    (u8(p[4]) << 16)  |
+    (u8(p[5]) << 24)
+  );
 
-  if (roadPieceId == 0 && locationId == 0 && (offset == 0xFFFF || offset == 0)) return null;
+  if (roadPieceId == 0 && locationId == 0) return null;
   return new TrackPosition(roadPieceId, locationId, offset);
 }
 
   /**
  * Builds a ping request frame.
- * Used to check if the vehicle is s
+ * Used to check if the vehicle is still reachable and responsive.
  * 
  * @return the encodes ping request frame as a byte array
  */
@@ -365,7 +371,7 @@ public static TrackPosition tryDecodeTrackPosition(int msgId, byte[] p) {
 
   /**
    * Builds a battery level request frame.
-   * Frame : [0x0x1, 0x1A
+   * Frame : [0x0x1, 0x1A]
    * 
    * @return the encoded battery level request frame as a byte array
    */
@@ -412,7 +418,7 @@ public static TrackPosition tryDecodeTrackPosition(int msgId, byte[] p) {
   }
 
   /**
-   * Return true id the message indicates that the vehicle has
+   * Returns true id the message indicates that the vehicle has
    * lost track of its position on the track (message ID: 0x2B)
    * @param msgId the message ID to check
    * @return true if the vehicle is delocalized, false otherwise
@@ -444,45 +450,6 @@ public static TrackPosition tryDecodeTrackPosition(int msgId, byte[] p) {
   //----------------- Helper functions-----------------//
   //---------------------------------------------------//
 
-  /**
-   * Decodes a signed 16-bit integer from little-endian byte order.
-   * 
-   * @param lo the low byte
-   * @param hi the high byte
-   * @return the signed 16-bit value as an int
-   */
-  public static int i16le(byte lo, byte hi) {
-    return (short) u16le(lo, hi);
-  }
-
-  /**
-   * Decodes an unsigned 32-bit integer from little-endian byte order.
-   * @param b0 the least significant byte
-   * @param b1 the second byte
-   * @param b2 the third byte
-   * @param b3 the most significant byte
-   * @return the unsigned 32-bit value as a long
-   */
-  public static long u32le(byte b0, byte b1, byte b2, byte b3) {
-    return ((long)(b0 & 0xFF)) |
-         ((long)(b1 & 0xFF) << 8) |
-         ((long)(b2 & 0xFF) << 16) |
-         ((long)(b3 & 0xFF) << 24);
-  }
-
-  /**
-   * Converts a byte array into a human-readable hexadecimal string.
-   * 
-   * @param data the byte array to convert
-   * @return the hex string, or an empty string if data is null
-   */
-  public static String hex(byte[] data) {
-    if (data == null) return "";
-    StringBuilder sb = new StringBuilder(data.length * 3);
-    for (byte b : data) sb.append(String.format("%02X ", b));
-    return sb.toString().trim();
-  }
-
     /**
    * Encodes a 32-bit floating-point value into little-endian byte order.
    *
@@ -502,7 +469,7 @@ public static TrackPosition tryDecodeTrackPosition(int msgId, byte[] p) {
     };
   }
 
-   //read an unsigned 16-bit little-endian value from two bytes
+  //read an unsigned 16-bit little-endian value from two bytes
   public static int u16le(byte lo, byte hi) {
     return (lo & 0xFF) | ((hi & 0xFF) << 8);
   }

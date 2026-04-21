@@ -43,11 +43,11 @@ public final class Adapter {
   }
 
   /**
-   * Creates a device handle for a known Bluetooth MAC adress
+   * Creates a device handle for a known Bluetooth MAC address
    * 
-   * @param macAddress the bluetooth MAC adress of the target device
-   * @return a Device instance for the given adress
-   * @throws NullPointerException if macAdress is null
+   * @param macAddress the bluetooth MAC address of the target device
+   * @return a Device instance for the given address
+   * @throws NullPointerException if macAddress is null
    */
   public Device getDevice(String macAddress) {
     Objects.requireNonNull(macAddress, "macAddress");
@@ -58,7 +58,7 @@ public final class Adapter {
    * Scans for nearby devices for the given duration
    * 
    * @param durationMs the scan duration in milliseconds
-   * @param onDevice callback invoked for each newly discovred Device
+   * @param onDevice callback invoked for each newly discovered Device
    */
   public void scan(long durationMs, Consumer<Device> onDevice) {
     Set<String> seenAddresses = new HashSet<>();

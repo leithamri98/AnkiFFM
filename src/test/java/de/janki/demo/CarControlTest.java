@@ -51,7 +51,7 @@ public final class CarControlTest {
     car.setConfigParams(OverdriveProtocol.SUPERCODE_NONE, OverdriveProtocol.TRACK_MATERIAL_PLASTIC);
     Thread.sleep(150);
 
-    System.out.println("Set lights pattern...");
+    /** System.out.println("Set lights pattern...");
     car.setLightsPattern(new LightConfig[] {
     new LightConfig(LightConfig.CHANNEL_RED,
                     LightConfig.EFFECT_THROB,
@@ -60,7 +60,8 @@ public final class CarControlTest {
                     LightConfig.EFFECT_FLASH,
                     0, 14, 30)
     });
-    Thread.sleep(300);
+    Thread.sleep(300);*/
+    
     
     System.out.println("Start telemetry...");
 
@@ -82,18 +83,16 @@ public final class CarControlTest {
           "TrackPos: " + pos.pieceType()
               + " roadPieceId=" + pos.roadPieceId()
               + " locationId=" + pos.locationId()
-              + " offset=" + pos.offset()
+              + String.format(" offset=%.2f mm", pos.offset())
       );
 
-   /**  if (pos.pieceType() == RoadPieceType.START) {
-      // beim Start: vorne an (sichtbar)
+     if (pos.pieceType() == RoadPieceType.START) {
       car.setSimpleLights(true, false, true, false);
     }
     if (pos.pieceType() == RoadPieceType.FINISH) {
-      // beim Finish: alles kurz an
       car.setSimpleLights(true, true, true, true);
     }
-*/    }
+    }
 
       @Override
       public void onVehicleDelocalized() {
@@ -105,14 +104,15 @@ public final class CarControlTest {
         System.out.println("Ping response received (0x17) -> vehicle alive");
       }
 
-      @Override
+      /** @Override
       public void onBatteryLevel(int raw) {
         System.out.println("Battery level (raw): " + raw);
 
        // Heuristic: interpret as millivolts (not guaranteed by protocol)
        System.out.printf("Battery (estimated): %.3f V%n", raw / 1000.0);
 
-      }
+      } */
+     
 
       @Override
       public void onOffsetUpdate(float offsetMm) {
@@ -148,10 +148,11 @@ public final class CarControlTest {
     car.setSpeed(speed, accel);
     Thread.sleep(800);
 
-    System.out.println("Request Turn Now !...");
+     System.out.println("Request Turn Now !...");
     car.turnAroundNow();
     Thread.sleep(5000); 
 
+    
     System.out.println("Lane change right...");
     car.changeLane(+50.0f);
     Thread.sleep(2000); // wait for lane change + offset update confirmation

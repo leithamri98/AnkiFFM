@@ -271,7 +271,7 @@ public final class OverdriveConnectionFfm {
     // Create a new empty GByteArray (GLib structure)
     MemorySegment arr = (MemorySegment) MH_G_BYTE_ARRAY_NEW.invokeExact();
 
-    // Create a new empty GByteArray (GLib structure)
+    // Allocate a native buffer for the Java byte array contents
     MemorySegment buf = arena.allocate(data.length, 1);
     
     // Copy bytes from the Java array into the native buffer
@@ -286,7 +286,7 @@ public final class OverdriveConnectionFfm {
   }
 
   /**
-   * Sends a raw command payload to the connected Anki Overdrive vehicle by writing to the ANki WRITE characteristic.
+   * Sends a raw command payload to the connected Anki Overdrive vehicle by writing to the Anki WRITE characteristic.
    * 
    * @param device a native pointer to the connected BLE device
    * @param payload the raw command bytes to send
@@ -530,7 +530,7 @@ public final class OverdriveConnectionFfm {
 
 
   /** 
-   * Stops the GLib main loop, disocnnects the BLE device and releases native resources 
+   * Stops the GLib main loop, disconnects the BLE device and releases native resources 
   */ 
   public static synchronized void disconnect() {
 
